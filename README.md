@@ -23,12 +23,14 @@ Configuração de cada site (nomes dos campos como aparecem no hPanel; conferir 
 | app.euescrevi.com | `apps/app` | `npm run build` | (nenhum) | `dist` |
 | api.euescrevi.com | `apps/api` | `npm run build` | `npm start` | (arquivo de entrada `dist/index.js`) |
 
-Cada app é independente por enquanto, com o próprio `package.json` e `package-lock.json`. O que precisa ser provado:
+Cada app é independente por enquanto, com o próprio `package.json` e `package-lock.json`.
 
-1. Um commit só em `apps/blog` reconstrói só o blog, ou a Hostinger reconstrói todos os sites.
-2. A Hostinger constrói sozinha a cada commit na branch `main`.
-3. A API responde em `https://api.euescrevi.com/` com `olá mundo`.
-4. O app mostra a resposta da API (precisa de CORS, que entra na etapa 2).
+Resultado dos testes (30/12/2026):
+
+1. Os três sites estão no ar, com Node 24 e deploy a partir da branch `main`.
+2. A Hostinger constrói sozinha a cada commit, cerca de 24 segundos depois do push.
+3. Um commit em qualquer pasta reconstrói os três sites (cada build leva de 2 a 6 segundos) e reinicia a API. Não existe filtro por pasta. Para o blog publicar posts sem reiniciar a API, o plano B é um repositório próprio para o blog.
+4. O CORS da API aceita só `https://app.euescrevi.com` e o ambiente local. A lista vem da variável `ALLOWED_ORIGINS`.
 
 Quando houver código compartilhado (`packages/shared`), o build de cada site passará a rodar na raiz do repositório com filtro de workspace.
 
