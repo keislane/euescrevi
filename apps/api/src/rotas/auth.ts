@@ -1,0 +1,155 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2';
+import { cfg } from '../config.js';
+import { cifrar, conferirSenha, hashSenha, iguaisSemVazar, sha256 } from '../crypto.js';
+import { getPool } from '../db.js';
+import { dataValida, hojeBrasilia, idadeEm } from '../idade.js';
+import { permitir } from '../limite.js';
+import { log } from '../log.js';
+import { criarSessao, encerrarSessao, ipDe } from '../sessao.js';
+
+export const auth = new Hono();
+
+const cadastroSchema = z.object({
+  codigo: z.string().trim().min(8, 'Código de convite inválido.').max(200, 'Código de convite inválido.'),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9_]{3,30}$/, 'O @usuário deve ter de 3 a 30 letras minúsculas, números ou _.'),
+  nome: z.string().trim().min(1, 'Informe seu nome.').max(60, 'O nome pode ter até 60 caracteres.'),
+  email: z.string().trim().toLowerCase().email('E-mail inválido.').max(190, 'E-mail inválido.'),
+  senha: z.string().min(10, 'A senha deve ter pelo menos 10 caracteres.').max(128, 'A senha é longa demais.'),
+  nascimento: z.string().refine(dataValida, 'Data de nascimento inválida.'),
+  maiorDeIdade: z.literal(true, { message: 'Confirme que você tem 18 anos ou mais.' }),
+});
+
+const MSG_CONVITE = 'Convite inválido ou expirado.';
+
+auth.post('/cadastro', async (c) => {
+  if (!process.env.BIRTHDATE_ENCRYPTION_KEY) return c.json({ erro: 'Cadastro indisponível no momento.' }, 503);
+  if (!permitir(`cadastro:${ipDe(c)}`, 10, 15 * 60_000)) {
+    return c.json({ erro: 'Muitas tentativas. Tente de novo em alguns minutos.' }, 429);
+  }
+
+  const corpo = await c.req.json().catch(() => null);
+  const r = cadastroSchema.safeParse(corpo);
+  if (!r.success) return c.json({ erro: r.error.issues[0]?.message ?? 'Dados inválidos.' }, 400);
+  const d = r.data;
+
+  if (idadeEm(d.nascimento, hojeBrasilia()) < 18) {
+    return c.json({ erro: 'O Eu escrevi é para maiores de 18 anos.' }, 403);
+  }
+
+  const hashDaSenha = await hashSenha(d.senha);
+  const nascimentoCifrado = cifrar(d.nascimento, process.env.BIRTHDATE_ENCRYPTION_KEY);
+  const conn = await getPool().getConnection();
+  try {
+    await conn.beginTransaction();
+
+    let papel: 'membro' | 'admin' = 'membro';
+    let conviteId: number | null = null;
+
+    const ehFundador = cfg.codigoFundador !== '' && iguaisSemVazar(d.codigo, cfg.codigoFundador);
+    if (ehFundador) {
+      const [adm] = await conn.query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'");
+      if (Number(adm[0]?.n ?? 0) === 0) papel = 'admin';
+    }
+
+    if (papel !== 'admin') {
+      const [conv] = await conn.query<RowDataPacket[]>(
+        'SELECT id, status, expires_at FROM invites WHERE code_hash = ? FOR UPDATE',
+        [sha256(d.codigo)],
+      );
+      const convite = conv[0];
+      if (!convite || convite.status !== 'pendente') {
+        await conn.rollback();
+        return c.json({ erro: MSG_CONVITE }, 400);
+      }
+      if (new Date(convite.expires_at).getTime() < Date.now()) {
+        await conn.query("UPDATE invites SET status = 'expirado' WHERE id = ?", [convite.id]);
+        await conn.commit();
+        return c.json({ erro: MSG_CONVITE }, 400);
+      }
+      conviteId = Number(convite.id);
+    }
+
+    let userId: number;
+    try {
+      const [ins] = await conn.query<ResultSetHeader>(
+        `INSERT INTO users (username, display_name, email, password_hash, birth_date_enc, role)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [d.username, d.nome, d.email, hashDaSenha, nascimentoCifrado, papel],
+      );
+      userId = ins.insertId;
+    } catch (e) {
+      await conn.rollback();
+      const err = e as { code?: string; message?: string };
+      if (err.code === 'ER_DUP_ENTRY') {
+        if (err.message?.includes('uq_users_username')) return c.json({ erro: 'Esse @usuário já está em uso.' }, 409);
+        return c.json({ erro: 'Já existe uma conta com esse e-mail.' }, 409);
+      }
+      throw e;
+    }
+
+    await conn.query(
+      'INSERT INTO age_declarations (user_id, terms_version, method) VALUES (?, ?, ?)',
+      [userId, cfg.versaoTermos, 'data_de_nascimento_declarada'],
+    );
+    if (conviteId !== null) {
+      await conn.query("UPDATE invites SET status = 'usado', used_by = ?, used_at = ? WHERE id = ?", [
+        userId,
+        new Date(),
+        conviteId,
+      ]);
+    }
+    await conn.query('INSERT INTO audit_log (actor_id, action, target_type, target_id) VALUES (?, ?, ?, ?)', [
+      userId,
+      papel === 'admin' ? 'cadastro_fundador' : 'cadastro',
+      'user',
+      String(userId),
+    ]);
+    await conn.commit();
+
+    await criarSessao(c, userId);
+    return c.json({ usuario: { id: userId, username: d.username, nome: d.nome, papel } }, 201);
+  } catch (e) {
+    await conn.rollback().catch(() => undefined);
+    log.erro('Falha no cadastro', e);
+    return c.json({ erro: 'Não foi possível concluir o cadastro agora.' }, 500);
+  } finally {
+    conn.release();
+  }
+});
+
+const entrarSchema = z.object({ login: z.string().trim().min(1).max(190), senha: z.string().min(1).max(128) });
+const MSG_LOGIN = 'E-mail, @usuário ou senha incorretos.';
+let hashFalso: Promise<string> | null = null;
+
+auth.post('/entrar', async (c) => {
+  const r = entrarSchema.safeParse(await c.req.json().catch(() => null));
+  if (!r.success) return c.json({ erro: MSG_LOGIN }, 400);
+  const login = r.data.login.replace(/^@/, '').toLowerCase();
+
+  if (!permitir(`entrar-ip:${ipDe(c)}`, 30, 15 * 60_000) || !permitir(`entrar:${login}`, 8, 15 * 60_000)) {
+    return c.json({ erro: 'Muitas tentativas. Tente de novo em alguns minutos.' }, 429);
+  }
+
+  const [linhas] = await getPool().query<RowDataPacket[]>(
+    "SELECT id, password_hash FROM users WHERE (email = ? OR username = ?) AND status = 'ativo' LIMIT 1",
+    [login, login],
+  );
+  const u = linhas[0];
+  hashFalso ??= hashSenha('senha-falsa-para-igualar-o-tempo');
+  const ok = await conferirSenha(r.data.senha, u ? (u.password_hash as string) : await hashFalso);
+  if (!u || !ok) return c.json({ erro: MSG_LOGIN }, 401);
+
+  await criarSessao(c, Number(u.id));
+  return c.json({ ok: true });
+});
+
+auth.post('/sair', async (c) => {
+  await encerrarSessao(c);
+  return c.json({ ok: true });
+});

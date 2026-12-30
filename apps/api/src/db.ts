@@ -29,6 +29,10 @@ export function getPool(): mysql.Pool {
       connectionLimit: 5,
       waitForConnections: true,
     });
+    // Datas sempre em UTC, para os prazos não dependerem do fuso do servidor.
+    pool.pool.on('connection', (conn) => {
+      conn.query("SET time_zone = '+00:00'");
+    });
   }
   return pool;
 }
