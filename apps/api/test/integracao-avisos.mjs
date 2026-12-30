@@ -55,7 +55,7 @@ assert.equal((await cron()).dados.lembretes, 0, 'fora da janela');
 // Aniversário: ajusta a data de nascimento cifrada via cadastro novo com nascimento de hoje
 const md = hoje.slice(5);
 const cv = await pedir('/convites', { metodo: 'POST', cookie: ana.cookie });
-const bia = await pedir('/auth/cadastro', { metodo: 'POST', corpo: { codigo: cv.dados.codigo, username: 'aniv', nome: 'Aniv', email: 'aniv@exemplo.com', senha: 'senha-bem-longa-1', nascimento: `1990-${md}`, maiorDeIdade: true } });
+const bia = await pedir('/auth/cadastro', { metodo: 'POST', corpo: { codigo: cv.dados.codigo, username: 'aniv', nome: 'Aniv', sobrenome: 'Teste', email: 'aniv@exemplo.com', senha: 'senha-bem-longa-1', nascimento: `1990-${md}`, maiorDeIdade: true } });
 ok(bia, 201);
 sql("DELETE FROM job_runs");
 r = await cron();

@@ -32,7 +32,10 @@ export function textoParaHtml(texto: string): string {
 }
 
 /** Envia um e-mail simples. Devolve false (sem derrubar nada) se falhar. */
-export async function enviarEmail(para: string, assunto: string, texto: string): Promise<boolean> {
+const ASSINATURA = '\n\nEquipe Eu escrevi\n\n"Jesus é o Senhor!"\nFilipenses 2:11';
+
+export async function enviarEmail(para: string, assunto: string, textoSemAssinatura: string): Promise<boolean> {
+  const texto = textoSemAssinatura + ASSINATURA;
   if (!emailConfigurado) {
     log.warn('E-mail não configurado; mensagem não enviada.');
     return false;

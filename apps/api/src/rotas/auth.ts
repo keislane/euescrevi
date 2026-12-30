@@ -8,6 +8,7 @@ import { enviarEmail } from '../email.js';
 import { dataValida, hojeBrasilia, idadeEm } from '../idade.js';
 import { permitir } from '../limite.js';
 import { log } from '../log.js';
+import { avisarAdmins } from '../notificacoes.js';
 import { criarSessao, encerrarSessao, ipDe } from '../sessao.js';
 
 export const auth = new Hono();
@@ -19,7 +20,8 @@ const cadastroSchema = z.object({
     .trim()
     .toLowerCase()
     .regex(/^[a-z0-9_]{3,30}$/, 'O @usuário deve ter de 3 a 30 letras minúsculas, números ou _.'),
-  nome: z.string().trim().min(1, 'Informe seu nome.').max(60, 'O nome pode ter até 60 caracteres.'),
+  nome: z.string().trim().min(1, 'Informe seu nome.').max(30, 'O nome pode ter até 30 caracteres.'),
+  sobrenome: z.string().trim().min(1, 'Informe seu sobrenome.').max(30, 'O sobrenome pode ter até 30 caracteres.'),
   email: z.string().trim().toLowerCase().email('E-mail inválido.').max(190, 'E-mail inválido.'),
   senha: z.string().min(10, 'A senha deve ter pelo menos 10 caracteres.').max(128, 'A senha é longa demais.'),
   nascimento: z.string().refine(dataValida, 'Data de nascimento inválida.'),
@@ -79,9 +81,9 @@ auth.post('/cadastro', async (c) => {
     let userId: number;
     try {
       const [ins] = await conn.query<ResultSetHeader>(
-        `INSERT INTO users (username, display_name, email, password_hash, birth_date_enc, role)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [d.username, d.nome, d.email, hashDaSenha, nascimentoCifrado, papel],
+        `INSERT INTO users (username, display_name, first_name, last_name, email, password_hash, birth_date_enc, role)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [d.username, `${d.nome} ${d.sobrenome}`, d.nome, d.sobrenome, d.email, hashDaSenha, nascimentoCifrado, papel],
       );
       userId = ins.insertId;
     } catch (e) {
@@ -114,7 +116,8 @@ auth.post('/cadastro', async (c) => {
     await conn.commit();
 
     await criarSessao(c, userId);
-    return c.json({ usuario: { id: userId, username: d.username, nome: d.nome, papel } }, 201);
+    if (papel !== 'admin') await avisarAdmins('novo_cadastro', 'Nova conta criada', `${d.nome} ${d.sobrenome} (@${d.username}) criou a conta.`, null);
+    return c.json({ usuario: { id: userId, username: d.username, nome: `${d.nome} ${d.sobrenome}`, papel } }, 201);
   } catch (e) {
     await conn.rollback().catch(() => undefined);
     log.erro('Falha no cadastro', e);

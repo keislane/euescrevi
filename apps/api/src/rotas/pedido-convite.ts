@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2';
+import { cfg } from '../config.js';
 import { getPool } from '../db.js';
+import { avisarAdmins } from '../notificacoes.js';
 import { permitir } from '../limite.js';
 import { ipDe } from '../sessao.js';
 
@@ -9,7 +11,9 @@ export const pedidoConvite = new Hono();
 
 const schema = z.object({
   email: z.string().trim().toLowerCase().email('E-mail inválido.').max(190),
-  nome: z.string().trim().max(60).optional(),
+  nome: z.string().trim().min(1, 'Informe seu nome.').max(30, 'O nome pode ter até 30 caracteres.'),
+  sobrenome: z.string().trim().min(1, 'Informe seu sobrenome.').max(30, 'O sobrenome pode ter até 30 caracteres.'),
+  maiorDeIdade: z.literal(true, { message: 'Confirme que você tem 18 anos ou mais.' }),
   mensagem: z.string().trim().max(500).optional(),
 });
 
@@ -24,7 +28,8 @@ pedidoConvite.post('/', async (c) => {
   const [cadastrada] = await pool.query<RowDataPacket[]>('SELECT id FROM users WHERE email = ? LIMIT 1', [r.data.email]);
   const [pendente] = await pool.query<RowDataPacket[]>("SELECT id FROM invite_requests WHERE email = ? AND status = 'pendente' LIMIT 1", [r.data.email]);
   if (!cadastrada[0] && !pendente[0]) {
-    await pool.query('INSERT INTO invite_requests (email, name, message) VALUES (?, ?, ?)', [r.data.email, r.data.nome || null, r.data.mensagem || null]);
+    await pool.query('INSERT INTO invite_requests (email, name, message, adult_confirmed_at, terms_version) VALUES (?, ?, ?, ?, ?)', [r.data.email, `${r.data.nome} ${r.data.sobrenome}`, r.data.mensagem || null, new Date(), cfg.versaoTermos]);
+    await avisarAdmins('pedido_convite', 'Novo pedido de convite', `${r.data.nome} ${r.data.sobrenome} pediu um convite.`, null);
   }
   return c.json({ ok: true, mensagem: 'Pedido recebido! Se for aprovado, você recebe o convite por e-mail.' }, 201);
 });

@@ -19,7 +19,7 @@ async function pedir(caminho, { metodo = 'GET', corpo, cookie, cabecalhos = {} }
 const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 const fundador = await pedir('/auth/cadastro', {
   metodo: 'POST',
-  corpo: { codigo: process.env.FOUNDER_CODE ?? 'fundador-teste', username: 'ana', nome: 'Ana', email: 'ana@exemplo.com', senha: 'senha-bem-longa-1', nascimento: '1990-05-10', maiorDeIdade: true },
+  corpo: { codigo: process.env.FOUNDER_CODE ?? 'fundador-teste', username: 'ana', nome: 'Ana', sobrenome: 'Teste', email: 'ana@exemplo.com', senha: 'senha-bem-longa-1', nascimento: '1990-05-10', maiorDeIdade: true },
 });
 assert.equal(fundador.status, 201, JSON.stringify(fundador.dados));
 const ck = fundador.cookie;

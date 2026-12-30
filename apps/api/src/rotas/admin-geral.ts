@@ -17,8 +17,8 @@ async function auditar(ator: number, acao: string, tipo: string, alvo: string | 
 /** Pedidos de convite feitos por visitantes. */
 adminGeral.get('/pedidos-convite', async (c) => {
   const [r] = await getPool().query<RowDataPacket[]>(
-    "SELECT id, email, name, message, created_at FROM invite_requests WHERE status = 'pendente' ORDER BY id LIMIT 200");
-  return c.json({ pedidos: r.map((x) => ({ id: Number(x.id), email: x.email, nome: x.name, mensagem: x.message, em: new Date(x.created_at).toISOString() })) });
+    "SELECT id, email, name, message, created_at, adult_confirmed_at FROM invite_requests WHERE status = 'pendente' ORDER BY id LIMIT 200");
+  return c.json({ pedidos: r.map((x) => ({ id: Number(x.id), email: x.email, nome: x.name, mensagem: x.message, em: new Date(x.created_at).toISOString(), maiorDeIdadeEm: x.adult_confirmed_at ? new Date(x.adult_confirmed_at).toISOString() : null })) });
 });
 
 /** Aprova: cria um convite em nome da administração e envia o link por e-mail. */
@@ -35,7 +35,7 @@ adminGeral.post('/pedidos-convite/:id{[0-9]+}/aprovar', async (c) => {
   const enviado = await enviarEmail(
     p[0].email as string,
     'Seu convite para o Eu escrevi',
-    `${p[0].name ? `Oi, ${p[0].name}!` : 'Oi!'}\n\nSeu pedido foi aprovado. Que bom ter você por aqui.\n\nCrie sua conta por este link (vale por ${cfg.conviteDias} dias):\n${link}\n\nSe o e-mail cair no spam, marque como "não é spam" para não perder as próximas mensagens.\n\nEu escrevi`,
+    `${p[0].name ? `Oi, ${p[0].name}!` : 'Oi!'}\n\nSeu pedido foi aprovado. Que bom ter você por aqui.\n\nCrie sua conta por este link (vale por ${cfg.conviteDias} dias):\n${link}\n\nSe o e-mail cair no spam, marque como "não é spam" para não perder as próximas mensagens.`,
   );
   await auditar(u.id, 'convite_pedido_aprovado', 'invite_request', p[0].id);
   // O link também volta para a tela da administração, caso o e-mail não chegue.
@@ -53,8 +53,8 @@ adminGeral.post('/pedidos-convite/:id{[0-9]+}/recusar', async (c) => {
 /** Pessoas cadastradas. */
 adminGeral.get('/usuarios', async (c) => {
   const [r] = await getPool().query<RowDataPacket[]>(
-    'SELECT id, username, display_name, email, role, status, created_at FROM users ORDER BY id DESC LIMIT 500');
-  return c.json({ usuarios: r.map((x) => ({ id: Number(x.id), username: x.username, nome: x.display_name, email: x.email, papel: x.role, status: x.status, criadoEm: new Date(x.created_at).toISOString() })) });
+    "SELECT id, username, display_name, CONCAT_WS(' ', first_name, last_name) AS completo, email, role, status, created_at FROM users ORDER BY id DESC LIMIT 500");
+  return c.json({ usuarios: r.map((x) => ({ id: Number(x.id), username: x.username, nome: x.display_name, nomeCompleto: x.completo, email: x.email, papel: x.role, status: x.status, criadoEm: new Date(x.created_at).toISOString() })) });
 });
 
 /** Suspender ou reativar. A pessoa suspensa perde o acesso na hora. */

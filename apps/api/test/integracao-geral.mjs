@@ -10,27 +10,31 @@ const ana = await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'ana',
 const bia = await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'aniv', senha: 'senha-bem-longa-1' } });
 
 // Visitante pede convite (sem login); repetir não duplica e a resposta é a mesma
-ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'nova@exemplo.com', nome: 'Nova', mensagem: 'Oi!' } }), 201);
-ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'nova@exemplo.com' } }), 201);
-ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'ana@exemplo.com' } }), 201); // já cadastrada: mesma resposta, sem criar pedido
-ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'invalido' } }), 400);
+ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'nova@exemplo.com', nome: 'Nova', sobrenome: 'Silva', maiorDeIdade: true, mensagem: 'Oi!' } }), 201);
+ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'x@exemplo.com', nome: 'X', sobrenome: 'Y' } }), 400); // sem confirmar 18+
+ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'x@exemplo.com', nome: 'X', maiorDeIdade: true } }), 400); // sem sobrenome
+ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'nova@exemplo.com', nome: 'Nova', sobrenome: 'Silva', maiorDeIdade: true } }), 201);
+ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'ana@exemplo.com', nome: 'Ana', sobrenome: 'Teste', maiorDeIdade: true } }), 201); // já cadastrada: mesma resposta, sem criar pedido
+ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'invalido', nome: 'A', sobrenome: 'B', maiorDeIdade: true } }), 400);
 
 ok(await pedir('/admin/geral/pedidos-convite', { cookie: bia.cookie }), 403);
 const lista = await pedir('/admin/geral/pedidos-convite', { cookie: ana.cookie });
 ok(lista);
 assert.equal(lista.dados.pedidos.length, 1);
 assert.equal(lista.dados.pedidos[0].email, 'nova@exemplo.com');
+assert.equal(lista.dados.pedidos[0].nome, 'Nova Silva');
+assert.ok(lista.dados.pedidos[0].maiorDeIdadeEm, 'protocolo da declaração de maioridade');
 
 // Aprovar gera um link que de fato permite o cadastro
 const ap = await pedir(`/admin/geral/pedidos-convite/${lista.dados.pedidos[0].id}/aprovar`, { metodo: 'POST', cookie: ana.cookie });
 ok(ap);
 const codigo = new URL(ap.dados.link).searchParams.get('convite');
-const cad = await pedir('/auth/cadastro', { metodo: 'POST', corpo: { codigo, username: 'nova', nome: 'Nova', email: 'nova@exemplo.com', senha: 'senha-bem-longa-1', nascimento: '1995-02-03', maiorDeIdade: true } });
+const cad = await pedir('/auth/cadastro', { metodo: 'POST', corpo: { codigo, username: 'nova', nome: 'Nova', sobrenome: 'Silva', email: 'nova@exemplo.com', senha: 'senha-bem-longa-1', nascimento: '1995-02-03', maiorDeIdade: true } });
 ok(cad, 201);
 assert.equal((await pedir('/admin/geral/pedidos-convite', { cookie: ana.cookie })).dados.pedidos.length, 0);
 
 // Recusar
-ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'outra@exemplo.com' } }), 201);
+ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'outra@exemplo.com', nome: 'Outra', sobrenome: 'Pessoa', maiorDeIdade: true } }), 201);
 const l2 = await pedir('/admin/geral/pedidos-convite', { cookie: ana.cookie });
 ok(await pedir(`/admin/geral/pedidos-convite/${l2.dados.pedidos[0].id}/recusar`, { metodo: 'POST', cookie: ana.cookie }));
 
@@ -46,4 +50,22 @@ ok(await pedir('/eu', { cookie: cad.cookie }), 401);
 assert.notEqual((await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'nova', senha: 'senha-bem-longa-1' } })).status, 200);
 ok(await pedir(`/admin/geral/usuarios/${nova.id}/status`, { metodo: 'PUT', cookie: ana.cookie, corpo: { status: 'ativo' } }));
 ok(await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'nova', senha: 'senha-bem-longa-1' } }));
+// Avisos para a administração e limpar notificações
+const nots = await pedir('/notificacoes', { cookie: ana.cookie });
+const titulos = nots.dados.notificacoes.map((n) => n.titulo);
+assert.ok(titulos.includes('Novo pedido de convite'), titulos.join('|'));
+assert.ok(titulos.includes('Nova conta criada'), titulos.join('|'));
+const ceu = await pedir('/eu', { cookie: ana.cookie });
+assert.equal(ceu.dados.usuario.faltaSobrenome, false);
+ok(await pedir('/eu/preferencias', { metodo: 'PUT', cookie: ana.cookie, corpo: { adminAvisos: 'nenhum' } }));
+assert.equal((await pedir('/eu/preferencias', { cookie: ana.cookie })).dados.adminAvisos, 'nenhum');
+const antes = (await pedir('/notificacoes', { cookie: ana.cookie })).dados.notificacoes.length;
+ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'z@exemplo.com', nome: 'Z', sobrenome: 'W', maiorDeIdade: true } }), 201);
+assert.equal((await pedir('/notificacoes', { cookie: ana.cookie })).dados.notificacoes.length, antes, 'com "nenhum", não avisa');
+ok(await pedir('/eu/preferencias', { metodo: 'PUT', cookie: bia.cookie, corpo: { adminAvisos: 'nenhum' } })); // membro: ignorado
+ok(await pedir('/notificacoes', { metodo: 'DELETE', cookie: ana.cookie }));
+assert.equal((await pedir('/notificacoes', { cookie: ana.cookie })).dados.notificacoes.length, 0);
+// Quem não tem sobrenome completa uma vez
+const sem = (await pedir('/eu', { cookie: bia.cookie })).dados.usuario;
+assert.equal(sem.faltaSobrenome, false);
 console.log('Geral OK');

@@ -541,4 +541,16 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '014_nome_completo_e_avisos_admin',
+    statements: [
+      // Nome e sobrenome reais (só a administração vê). display_name continua sendo o nome mostrado aos outros.
+      'ALTER TABLE users ADD COLUMN first_name VARCHAR(60) NULL, ADD COLUMN last_name VARCHAR(60) NULL',
+      'UPDATE users SET first_name = display_name WHERE first_name IS NULL',
+      // Protocolo do pedido de convite: declaração de maioridade e versão dos termos.
+      'ALTER TABLE invite_requests ADD COLUMN adult_confirmed_at DATETIME(3) NULL, ADD COLUMN terms_version VARCHAR(40) NULL',
+      // Avisos para a administração: cada um, resumo diário ou nenhum.
+      "ALTER TABLE notification_prefs ADD COLUMN admin_avisos ENUM('cada','diario','nenhum') NOT NULL DEFAULT 'cada'",
+    ],
+  },
 ];

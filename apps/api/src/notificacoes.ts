@@ -17,3 +17,16 @@ export async function notificar(userId: number, tipo: string, titulo: string, co
     log.erro('Falha ao criar notificação', e);
   }
 }
+
+/** Avisa as administradoras que escolheram receber cada ocorrência (as do "resumo diário" recebem um resumo à parte). */
+export async function avisarAdmins(tipo: string, titulo: string, corpo = '', link: string | null = null): Promise<void> {
+  try {
+    const [r] = await getPool().query<import('mysql2').RowDataPacket[]>(
+      `SELECT u.id FROM users u LEFT JOIN notification_prefs p ON p.user_id = u.id
+        WHERE u.role = 'admin' AND u.status = 'ativo' AND COALESCE(p.admin_avisos, 'cada') = 'cada'`,
+    );
+    for (const a of r) await notificar(Number(a.id), tipo, titulo, corpo, link);
+  } catch (e) {
+    log.erro('Falha ao avisar administração', e);
+  }
+}

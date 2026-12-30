@@ -57,13 +57,38 @@ export async function enviarAniversarios(): Promise<number> {
       }
       if (!fazAniversarioHoje(nasc, hoje)) continue;
       await notificar(Number(p.id), 'aniversario', 'Feliz aniversário!', 'Que Deus abençoe o seu dia e o seu novo ano de vida.', null);
-      if (p.por_email) await enviarEmail(p.email, 'Feliz aniversário!', `Olá, ${p.display_name}!\n\nFeliz aniversário! Que Deus abençoe o seu dia e o seu novo ano de vida.\n\nUm abraço,\nEu escrevi`);
+      if (p.por_email) await enviarEmail(p.email, 'Feliz aniversário!', `Olá, ${p.display_name}!\n\nFeliz aniversário! Que Deus abençoe o seu dia e o seu novo ano de vida.\n\nUm abraço!`);
       n++;
     }
     return n;
   } catch (e) {
     await getPool().query('DELETE FROM job_runs WHERE nome = ? AND dia = ?', ['aniversarios', hoje]);
     log.erro('Falha nos avisos de aniversário', e);
+    return 0;
+  }
+}
+
+/** Resumo diário para quem escolheu "resumo" nos avisos de administração: novas contas e pedidos de convite das últimas 24 h. */
+export async function enviarResumoAdmin(): Promise<number> {
+  if (Number(horaBrasilia().slice(0, 2)) < 8) return 0; // chega de manhã, depois das 8h
+  const hoje = hojeBrasilia();
+  const [ins] = await getPool().query<import('mysql2').ResultSetHeader>('INSERT IGNORE INTO job_runs (nome, dia) VALUES (?, ?)', ['resumo_admin', hoje]);
+  if (ins.affectedRows === 0) return 0;
+  try {
+    const desde = new Date(Date.now() - 24 * 3600_000);
+    const [c1] = await getPool().query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM users WHERE created_at >= ?", [desde]);
+    const [c2] = await getPool().query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM invite_requests WHERE created_at >= ?", [desde]);
+    const contas = Number(c1[0]?.n ?? 0);
+    const pedidos = Number(c2[0]?.n ?? 0);
+    if (contas + pedidos === 0) return 0;
+    const [admins] = await getPool().query<RowDataPacket[]>(
+      "SELECT u.id FROM users u JOIN notification_prefs p ON p.user_id = u.id WHERE u.role = 'admin' AND u.status = 'ativo' AND p.admin_avisos = 'diario'",
+    );
+    for (const a of admins) await notificar(Number(a.id), 'resumo_admin', 'Resumo do dia', `Últimas 24 h: ${contas} nova(s) conta(s) e ${pedidos} pedido(s) de convite.`, null);
+    return admins.length;
+  } catch (e) {
+    await getPool().query('DELETE FROM job_runs WHERE nome = ? AND dia = ?', ['resumo_admin', hoje]);
+    log.erro('Falha no resumo da administração', e);
     return 0;
   }
 }

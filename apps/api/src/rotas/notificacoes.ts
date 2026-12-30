@@ -42,3 +42,9 @@ notificacoes.post('/lidas', async (c) => {
   }
   return c.json({ ok: true });
 });
+
+/** Limpar: apaga todas as minhas notificações. */
+notificacoes.delete('/', async (c) => {
+  await getPool().query('DELETE FROM notifications WHERE user_id = ?', [c.get('usuario').id]);
+  return c.json({ ok: true });
+});

@@ -25,7 +25,7 @@ ok(ana);
 async function novaPessoa(username) {
   const cv = await pedir('/convites', { metodo: 'POST', cookie: ana.cookie });
   ok(cv, 201);
-  const r = await pedir('/auth/cadastro', { metodo: 'POST', corpo: { codigo: cv.dados.codigo, username, nome: username[0].toUpperCase() + username.slice(1), email: `${username}@exemplo.com`, senha: 'senha-bem-longa-1', nascimento: '1992-02-02', maiorDeIdade: true } });
+  const r = await pedir('/auth/cadastro', { metodo: 'POST', corpo: { codigo: cv.dados.codigo, username, nome: username[0].toUpperCase() + username.slice(1), sobrenome: 'Teste', email: `${username}@exemplo.com`, senha: 'senha-bem-longa-1', nascimento: '1992-02-02', maiorDeIdade: true } });
   ok(r, 201);
   return r;
 }

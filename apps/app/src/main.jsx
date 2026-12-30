@@ -69,7 +69,7 @@ function Entrar({ aoEntrar }) {
 
 function Cadastro({ aoEntrar }) {
   const codigoDaUrl = new URLSearchParams(location.search).get('convite') || '';
-  const [f, setF] = React.useState({ codigo: codigoDaUrl, username: '', nome: '', email: '', senha: '', nascimento: '', maiorDeIdade: false });
+  const [f, setF] = React.useState({ codigo: codigoDaUrl, username: '', nome: '', sobrenome: '', email: '', senha: '', nascimento: '', maiorDeIdade: false });
   const [erro, setErro] = React.useState('');
   const muda = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   async function enviar(e) {
@@ -90,7 +90,8 @@ function Cadastro({ aoEntrar }) {
     <form onSubmit={enviar}>
       <Campo rotulo="Código do convite" value={f.codigo} onChange={muda('codigo')} />
       <Campo rotulo="@usuário" value={f.username} onChange={muda('username')} />
-      <Campo rotulo="Nome" value={f.nome} onChange={muda('nome')} />
+      <Campo rotulo="Nome" value={f.nome} maxLength={30} onChange={muda('nome')} />
+      <Campo rotulo="Sobrenome" value={f.sobrenome} maxLength={30} onChange={muda('sobrenome')} />
       <Campo rotulo="E-mail" type="email" value={f.email} onChange={muda('email')} />
       <Campo rotulo="Senha (mínimo 10 caracteres)" type="password" value={f.senha} onChange={muda('senha')} />
       <Campo
@@ -163,6 +164,26 @@ function Redefinir() {
   );
 }
 
+function NomeCompleto({ usuario, aoSalvar }) {
+  const [nome, setNome] = React.useState(usuario.nomeCompleto ? '' : usuario.nome);
+  const [sobrenome, setSobrenome] = React.useState('');
+  const [msg, setMsg] = React.useState('');
+  if (!usuario.faltaSobrenome) return <p><small>Nome completo (só a administração vê): <strong>{usuario.nomeCompleto}</strong></small></p>;
+  async function salvar() {
+    const r = await chamar('/eu/nome-completo', { method: 'PUT', body: { nome, sobrenome } });
+    if (r.ok) aoSalvar(); else setMsg(r.dados.erro || 'Erro.');
+  }
+  return (
+    <div style={{ border: '1px solid #ccc', padding: 8, margin: '8px 0' }}>
+      <p>Complete seu nome real (só a administração vê). Depois de salvo, só a administração altera.</p>
+      <input value={nome} maxLength={30} onChange={(e) => setNome(e.target.value)} placeholder="Nome" />{' '}
+      <input value={sobrenome} maxLength={30} onChange={(e) => setSobrenome(e.target.value)} placeholder="Sobrenome" />{' '}
+      <button type="button" onClick={salvar}>Salvar nome</button>
+      {msg && <p style={estilo.erro}>{msg}</p>}
+    </div>
+  );
+}
+
 function Perfil({ usuario, aoSalvar }) {
   const [nome, setNome] = React.useState(usuario.nome);
   const [lista, setLista] = React.useState(usuario.lista);
@@ -179,7 +200,8 @@ function Perfil({ usuario, aoSalvar }) {
   return (
     <form onSubmit={salvar}>
       <h2>Perfil</h2>
-      <Campo rotulo="Nome de exibição" value={nome} onChange={(e) => setNome(e.target.value)} />
+      <Campo rotulo="Como você quer aparecer para os outros (nome de exibição)" value={nome} maxLength={60} onChange={(e) => setNome(e.target.value)} />
+      <NomeCompleto usuario={usuario} aoSalvar={aoSalvar} />
       <label>
         Lista bíblica
         <select style={estilo.campo} value={lista} onChange={(e) => setLista(e.target.value)}>
@@ -420,6 +442,9 @@ function Sino() {
   return (
     <section>
       <button onClick={abrir}>Sino {dados.naoLidas > 0 ? `(${dados.naoLidas} nova(s))` : ''}</button>
+      {aberto && dados.notificacoes.length > 0 && (
+        <button onClick={async () => { await chamar('/notificacoes', { method: 'DELETE' }); carregar(); }}>Limpar notificações</button>
+      )}
       {aberto && (
         <ul>
           {dados.notificacoes.length === 0 && <li>Nada por aqui.</li>}
@@ -780,6 +805,17 @@ function Avisos({ usuario }) {
       <p>
         <label><input type="checkbox" checked={p.aniversarioEmail} onChange={(e) => salvar({ aniversarioEmail: e.target.checked })} /> Receber e-mail de aniversário</label>
       </p>
+      {usuario.papel === 'admin' && (
+        <p>
+          <label>Avisos de novas contas e pedidos de convite{' '}
+            <select value={p.adminAvisos} onChange={(e) => salvar({ adminAvisos: e.target.value })}>
+              <option value="cada">Um aviso para cada</option>
+              <option value="diario">Resumo diário (de manhã)</option>
+              <option value="nenhum">Não avisar</option>
+            </select>
+          </label>
+        </p>
+      )}
       <p>
         {push.disponivel ? (
           push.ativo ? <button onClick={desativarPush}>Desativar notificações neste aparelho</button> : <button onClick={ativarPush}>Ativar notificações neste aparelho</button>
@@ -1181,14 +1217,14 @@ function PainelDescobrir() {
 
 function PedirConvite() {
   const [aberto, setAberto] = React.useState(false);
-  const [f, setF] = React.useState({ email: '', nome: '', mensagem: '' });
+  const [f, setF] = React.useState({ email: '', nome: '', sobrenome: '', maiorDeIdade: false, mensagem: '' });
   const [msg, setMsg] = React.useState('');
   const [erro, setErro] = React.useState('');
   if (!aberto) return <p><button onClick={() => setAberto(true)}>Pedir convite</button></p>;
   async function enviar(e) {
     e.preventDefault();
     setErro(''); setMsg('');
-    const r = await chamar('/publico/pedido-convite', { method: 'POST', body: { email: f.email, nome: f.nome || undefined, mensagem: f.mensagem || undefined } });
+    const r = await chamar('/publico/pedido-convite', { method: 'POST', body: { email: f.email, nome: f.nome, sobrenome: f.sobrenome, maiorDeIdade: f.maiorDeIdade, mensagem: f.mensagem || undefined } });
     if (r.ok) setMsg(r.dados.mensagem); else setErro(r.dados.erro || 'Erro.');
   }
   return (
@@ -1196,8 +1232,12 @@ function PedirConvite() {
       <h2>Pedir convite</h2>
       <p>O Eu escrevi é por convite. Deixe seu e-mail e a administração avalia.</p>
       <Campo rotulo="E-mail" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
-      <Campo rotulo="Seu nome (opcional)" value={f.nome} maxLength={60} onChange={(e) => setF({ ...f, nome: e.target.value })} />
+      <Campo rotulo="Nome" value={f.nome} maxLength={30} onChange={(e) => setF({ ...f, nome: e.target.value })} required />
+      <Campo rotulo="Sobrenome" value={f.sobrenome} maxLength={30} onChange={(e) => setF({ ...f, sobrenome: e.target.value })} required />
       <Campo rotulo="Mensagem (opcional)" value={f.mensagem} maxLength={500} onChange={(e) => setF({ ...f, mensagem: e.target.value })} />
+      <label style={{ display: 'block', margin: '0 0 14px' }}>
+        <input type="checkbox" checked={f.maiorDeIdade} onChange={(e) => setF({ ...f, maiorDeIdade: e.target.checked })} /> Confirmo que tenho 18 anos ou mais
+      </label>
       <button style={estilo.botao}>Enviar pedido</button>
       {msg && <p>{msg}</p>}
       {erro && <p style={estilo.erro}>{erro}</p>}
@@ -1275,14 +1315,14 @@ function PainelGeral() {
       {msg && <p style={{ wordBreak: 'break-all' }}>{msg}</p>}
       <h3>Pedidos de convite ({pedidos.length})</h3>
       {pedidos.map((p) => (
-        <p key={p.id}>{p.nome ? `${p.nome} · ` : ''}{p.email}{p.mensagem ? ` — "${p.mensagem}"` : ''}{' '}
+        <p key={p.id}>{p.nome ? `${p.nome} · ` : ''}{p.email}{p.maiorDeIdadeEm ? ` · confirmou 18+ em ${new Date(p.maiorDeIdadeEm).toLocaleString('pt-BR')}` : ''}{p.mensagem ? ` — "${p.mensagem}"` : ''}{' '}
           <button onClick={() => aprovar(p)}>Aprovar e enviar</button>{' '}
           <button onClick={async () => { await chamar(`/admin/geral/pedidos-convite/${p.id}/recusar`, { method: 'POST' }); carregar(); }}>Recusar</button></p>
       ))}
       <h3>Pessoas ({usuarios.length})</h3>
       {usuarios.map((x) => (
         <p key={x.id} style={{ opacity: x.status === 'suspenso' ? 0.5 : 1 }}>
-          {x.nome} (@{x.username}) · {x.email}{x.papel === 'admin' ? ' · admin' : ''}{x.status === 'suspenso' ? ' · suspensa' : ''}{' '}
+          {x.nomeCompleto || x.nome} (@{x.username}{x.nomeCompleto && x.nome !== x.nomeCompleto ? `, aparece como "${x.nome}"` : ''}) · {x.email}{x.papel === 'admin' ? ' · admin' : ''}{x.status === 'suspenso' ? ' · suspensa' : ''}{' '}
           {x.papel !== 'admin' && (x.status === 'suspenso'
             ? <button onClick={() => status(x, 'ativo')}>Reativar</button>
             : <button onClick={() => status(x, 'suspenso')}>Suspender</button>)}
