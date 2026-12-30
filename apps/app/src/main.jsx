@@ -968,6 +968,18 @@ const QUERO = { livros: 'Quero ler', musicas: 'Quero ouvir', filmes: 'Quero assi
 const FEITO = { livros: 'Já li', musicas: 'Já ouvi', filmes: 'Já assisti' };
 // Livros: título — autor. Filmes e séries: título (ano). Músicas: título — cantor ou banda.
 const sufixoObra = (o, cat) => (cat === 'filmes' ? (o.ano ? ` (${o.ano})` : '') : o.autor ? ` — ${o.autor}` : '');
+// Abre e rola até uma seção quando uma notificação com link é clicada.
+function useAbrirPorLink(rota, abrir, ref) {
+  React.useEffect(() => {
+    const ao = (e) => {
+      if (e.detail !== rota) return;
+      abrir();
+      setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    };
+    window.addEventListener('abrir-link', ao);
+    return () => window.removeEventListener('abrir-link', ao);
+  }, [rota, abrir, ref]);
+}
 const avisarEstante = () => window.dispatchEvent(new Event('estante-mudou'));
 
 function PreviaPublica() {
@@ -1025,6 +1037,8 @@ function BuscaObra({ categoria, rotuloAcao, aoEscolher, aoPedir }) {
 
 function Descobrir() {
   const [aberto, setAberto] = React.useState(false);
+  const topoRef = React.useRef(null);
+  useAbrirPorLink('/descobrir', () => setAberto(true), topoRef);
   const [cat, setCat] = React.useState('livros');
   const [obras, setObras] = React.useState([]);
   const [det, setDet] = React.useState(null);
@@ -1035,7 +1049,7 @@ function Descobrir() {
     if (r.ok) setObras(r.dados.obras);
   }, [cat]);
   React.useEffect(() => { if (aberto) { carregar(); setDet(null); } }, [aberto, carregar]);
-  if (!aberto) return <p><button onClick={() => setAberto(true)}>Descobrir</button></p>;
+  if (!aberto) return <p ref={topoRef}><button onClick={() => setAberto(true)}>Descobrir</button></p>;
 
   async function abrirObra(id) {
     const r = await chamar(`/descobrir/obras/${id}`);
@@ -1076,7 +1090,7 @@ function Descobrir() {
   }
 
   return (
-    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section ref={topoRef} style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
       <h2>Descobrir</h2>
       <p>{Object.entries(ROTULO_CAT).map(([c, n]) => <button key={c} disabled={c === cat} onClick={() => setCat(c)}>{n}</button>)}</p>
       <h3>Recomendar</h3>
@@ -1287,6 +1301,8 @@ function Timer() {
 
 function PainelGeral() {
   const [aberto, setAberto] = React.useState(false);
+  const topoRef = React.useRef(null);
+  useAbrirPorLink('/admin/geral', () => setAberto(true), topoRef);
   const [pedidos, setPedidos] = React.useState([]);
   const [usuarios, setUsuarios] = React.useState([]);
   const [msg, setMsg] = React.useState('');
@@ -1296,7 +1312,7 @@ function PainelGeral() {
     if (u.ok) setUsuarios(u.dados.usuarios);
   }, []);
   React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
-  if (!aberto) return <p><button onClick={() => setAberto(true)}>Abrir administração geral (admin)</button></p>;
+  if (!aberto) return <p ref={topoRef}><button onClick={() => setAberto(true)}>Abrir administração geral (admin)</button></p>;
   async function aprovar(p) {
     const r = await chamar(`/admin/geral/pedidos-convite/${p.id}/aprovar`, { method: 'POST' });
     if (!r.ok) return setMsg(r.dados.erro || 'Erro.');
@@ -1310,7 +1326,7 @@ function PainelGeral() {
     carregar();
   }
   return (
-    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section ref={topoRef} style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
       <h2>Administração geral</h2>
       {msg && <p style={{ wordBreak: 'break-all' }}>{msg}</p>}
       <h3>Pedidos de convite ({pedidos.length})</h3>
@@ -1409,6 +1425,9 @@ function ModeracaoComentarios() {
 
 function PainelBlog() {
   const [aberto, setAberto] = React.useState(false);
+  const topoRef = React.useRef(null);
+  const taRef = React.useRef(null);
+  useAbrirPorLink('/admin/blog', () => setAberto(true), topoRef);
   const [artigos, setArtigos] = React.useState([]);
   const [cats, setCats] = React.useState([]);
   const [status, setStatus] = React.useState(null);
@@ -1427,7 +1446,29 @@ function PainelBlog() {
     if (aberto) carregar();
   }, [aberto, carregar]);
 
-  if (!aberto) return <p><button onClick={() => setAberto(true)}>Abrir painel do blog (admin)</button></p>;
+  function marcar(antes, depois, exemplo) {
+    const ta = taRef.current;
+    if (!ta) return;
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    const sel = ed.corpo.slice(a, b) || exemplo;
+    const novo = ed.corpo.slice(0, a) + antes + sel + depois + ed.corpo.slice(b);
+    setEd({ ...ed, corpo: novo });
+    setTimeout(() => { ta.focus(); ta.setSelectionRange(a + antes.length, a + antes.length + sel.length); }, 0);
+  }
+  // Blocos (subtítulo, citação…) ficam em parágrafo próprio, onde o cursor estiver.
+  function linha(prefixo, exemplo) {
+    const ta = taRef.current;
+    if (!ta) return;
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    const sel = ed.corpo.slice(a, b) || exemplo;
+    const texto = prefixo === '---' ? '---' : sel.split('\n').map((l) => prefixo + l).join('\n');
+    const antes = ed.corpo.slice(0, a), depois = ed.corpo.slice(b);
+    const pre = antes === '' || antes.endsWith('\n\n') ? '' : antes.endsWith('\n') ? '\n' : '\n\n';
+    const pos = depois === '' || depois.startsWith('\n\n') ? '' : depois.startsWith('\n') ? '\n' : '\n\n';
+    setEd({ ...ed, corpo: antes + pre + texto + pos + depois });
+    setTimeout(() => ta.focus(), 0);
+  }
+  if (!aberto) return <p ref={topoRef}><button onClick={() => setAberto(true)}>Abrir painel do blog (admin)</button></p>;
 
   async function abrirArtigo(id) {
     if (!id) return setEd({ titulo: '', resumo: '', corpo: '', categoriaId: null });
@@ -1462,7 +1503,7 @@ function PainelBlog() {
   }
 
   return (
-    <section>
+    <section ref={topoRef}>
       <h2>Painel do blog</h2>
       {status && (
         <p>
@@ -1482,9 +1523,21 @@ function PainelBlog() {
               {cats.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
           </label>
-          <label>Texto (Markdown: ## subtítulo, **negrito**, [link](https://…))
-            <textarea style={{ ...estilo.campo, height: 260, fontFamily: 'Georgia, serif' }} value={ed.corpo} onChange={(e) => setEd({ ...ed, corpo: e.target.value })} />
-          </label>
+          <div style={{ margin: '8px 0 4px' }}>
+            Texto:{' '}
+            <button type="button" title="Negrito" onClick={() => marcar('**', '**', 'negrito')}><b>N</b></button>{' '}
+            <button type="button" title="Itálico" onClick={() => marcar('*', '*', 'itálico')}><i>I</i></button>{' '}
+            <button type="button" title="Sublinhado" onClick={() => marcar('++', '++', 'sublinhado')}><u>S</u></button>{' '}
+            <button type="button" title="Marca-texto" onClick={() => marcar('==', '==', 'destaque')}><mark>M</mark></button>{' '}
+            <button type="button" title="Link" onClick={() => { const u = window.prompt('Endereço do link (https://…)'); if (u) marcar('[', `](${u})`, 'texto do link'); }}>Link</button>{' | '}
+            <button type="button" onClick={() => linha('## ', 'Subtítulo')}>Subtítulo</button>{' '}
+            <button type="button" onClick={() => linha('> ', 'Citação')}>Citação</button>{' '}
+            <button type="button" onClick={() => linha('>> ', 'Frase em destaque')}>Frase em destaque</button>{' '}
+            <button type="button" onClick={() => linha('- ', 'Item')}>Lista</button>{' '}
+            <button type="button" onClick={() => linha('---', '')}>Linha</button>
+          </div>
+          <textarea ref={taRef} style={{ ...estilo.campo, height: 280, fontFamily: 'Georgia, serif', marginTop: 0 }} value={ed.corpo} onChange={(e) => setEd({ ...ed, corpo: e.target.value })} />
+          <small>Frase em destaque: pode ficar no começo, no meio ou no fim; é só colocar onde quiser. Veja o resultado em "Prévia".</small>
           <p>Inserir imagem no texto: <input type="file" accept="image/*" onChange={async (e) => {
             const arq = e.target.files?.[0];
             if (!arq) return;
@@ -1502,7 +1555,12 @@ function PainelBlog() {
           {ed.id && <button onClick={async () => { if (confirm('Apagar este artigo?')) { await acao(`/admin/blog/artigos/${ed.id}`, 'DELETE'); setEd(null); } }}>Apagar</button>}{' '}
           <button onClick={() => { setEd(null); setPrevia(''); }}>Fechar</button>
           {msg && <p>{msg}</p>}
-          {previa && <div style={{ borderTop: '1px solid #ddd', fontFamily: 'Georgia, serif' }} dangerouslySetInnerHTML={{ __html: previa }} />}
+          {previa && (
+            <>
+              <style>{`.previa-blog aside.destaque{font-size:1.5em;line-height:1.35;text-align:center;font-style:italic;margin:1.6em 0;padding:.6em 0;border-top:1px solid #bbb;border-bottom:1px solid #bbb}.previa-blog mark{background:#fff3a8}.previa-blog img{max-width:100%}`}</style>
+              <div className="previa-blog" style={{ borderTop: '1px solid #ddd', fontFamily: 'Georgia, serif' }} dangerouslySetInnerHTML={{ __html: previa }} />
+            </>
+          )}
         </div>
       ) : (
         <>

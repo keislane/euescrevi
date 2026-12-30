@@ -66,6 +66,11 @@ const jsonLd =
       .coment { margin: 1rem 0; }
       .coment p { margin: 4px 0; white-space: pre-wrap; }
       .comentarios .erro { color: #b3261e; }
+      /* Formatação padrão do texto dos artigos. Os ajustes pontuais (sublinhado, marca-texto, frase em destaque) vêm do editor. */
+      .texto u { text-underline-offset: 3px; }
+      .texto mark { background: #fff3a8; color: inherit; padding: 0 .15em; border-radius: 2px; }
+      .texto aside.destaque { font-size: 1.7rem; line-height: 1.35; text-align: center; font-style: italic; margin: 2.2em 0; padding: .8em 0; border-top: 1px solid var(--linha); border-bottom: 1px solid var(--linha); }
+      .texto hr { border: 0; border-top: 1px solid var(--linha); margin: 2.2em auto; width: 30%; }
       .texto blockquote { margin: 1.5em 0; padding-left: 1em; border-left: 3px solid var(--linha); color: var(--suave); }
       footer { border-top: 1px solid var(--linha); color: var(--suave); font-size: 0.9rem; padding: 24px 0; }
       input[type='search'] { width: 100%; padding: 12px; font-size: 1rem; border: 1px solid var(--linha); border-radius: 8px; }

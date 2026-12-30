@@ -84,7 +84,7 @@ export async function enviarResumoAdmin(): Promise<number> {
     const [admins] = await getPool().query<RowDataPacket[]>(
       "SELECT u.id FROM users u JOIN notification_prefs p ON p.user_id = u.id WHERE u.role = 'admin' AND u.status = 'ativo' AND p.admin_avisos = 'diario'",
     );
-    for (const a of admins) await notificar(Number(a.id), 'resumo_admin', 'Resumo do dia', `Últimas 24 h: ${contas} nova(s) conta(s) e ${pedidos} pedido(s) de convite.`, null);
+    for (const a of admins) await notificar(Number(a.id), 'resumo_admin', 'Resumo do dia', `Últimas 24 h: ${contas} nova(s) conta(s) e ${pedidos} pedido(s) de convite.`, '/admin/geral');
     return admins.length;
   } catch (e) {
     await getPool().query('DELETE FROM job_runs WHERE nome = ? AND dia = ?', ['resumo_admin', hoje]);

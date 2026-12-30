@@ -1,6 +1,49 @@
 import { marked } from 'marked';
 import sanitizeHtml from 'sanitize-html';
 
+// Formatações extras do blog, além do Markdown comum:
+//   ++sublinhado++   ==destaque (marca-texto)==   linha começando com ">> " = citação de destaque (pode ir no começo, meio ou fim)
+marked.use({
+  extensions: [
+    {
+      name: 'sublinhado',
+      level: 'inline',
+      start: (src: string) => src.indexOf('++'),
+      tokenizer(this: any, src: string) {
+        const m = /^\+\+(?=\S)([^\n]+?)(?<=\S)\+\+/.exec(src);
+        return m ? { type: 'sublinhado', raw: m[0], tokens: this.lexer.inlineTokens(m[1]) } : undefined;
+      },
+      renderer(this: any, t: any) {
+        return `<u>${this.parser.parseInline(t.tokens)}</u>`;
+      },
+    },
+    {
+      name: 'marcatexto',
+      level: 'inline',
+      start: (src: string) => src.indexOf('=='),
+      tokenizer(this: any, src: string) {
+        const m = /^==(?=\S)([^\n]+?)(?<=\S)==/.exec(src);
+        return m ? { type: 'marcatexto', raw: m[0], tokens: this.lexer.inlineTokens(m[1]) } : undefined;
+      },
+      renderer(this: any, t: any) {
+        return `<mark>${this.parser.parseInline(t.tokens)}</mark>`;
+      },
+    },
+    {
+      name: 'destaque',
+      level: 'block',
+      start: (src: string) => src.match(/^>> /m)?.index,
+      tokenizer(this: any, src: string) {
+        const m = /^>> ?([^\n]+(?:\n(?!\n)[^\n]*)*)(?:\n|$)/.exec(src);
+        return m ? { type: 'destaque', raw: m[0], tokens: this.lexer.inlineTokens(m[1].trim()) } : undefined;
+      },
+      renderer(this: any, t: any) {
+        return `<aside class="destaque">${this.parser.parseInline(t.tokens)}</aside>\n`;
+      },
+    },
+  ],
+});
+
 /** "Açaí & Fé!" vira "acai-e-fe". */
 export function slugificar(texto: string): string {
   return texto
@@ -21,8 +64,9 @@ export function renderizarMarkdown(md: string, baseImagens = ''): string {
   const bruto = marked.parse(comImagens, { async: false, gfm: true, breaks: false }) as string;
   const padraoImg = new RegExp(`^${baseImagens.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/blog/img/[a-f0-9]{20}$`);
   return sanitizeHtml(bruto, {
-    allowedTags: [...sanitizeHtml.defaults.allowedTags, 'h2', 'img'],
-    allowedAttributes: { a: ['href', 'title', 'rel', 'target'], img: ['src', 'alt', 'loading', 'decoding'] },
+    allowedTags: [...sanitizeHtml.defaults.allowedTags, 'h2', 'img', 'u', 'mark', 'aside'],
+    allowedAttributes: { a: ['href', 'title', 'rel', 'target'], img: ['src', 'alt', 'loading', 'decoding'], aside: ['class'] },
+    allowedClasses: { aside: ['destaque'] },
     allowedSchemes: ['http', 'https', 'mailto'],
     exclusiveFilter: (frame) => frame.tag === 'img' && !padraoImg.test(frame.attribs.src ?? ''),
     transformTags: {
@@ -67,7 +111,7 @@ export function montarBlogJson(categorias: CategoriaBlog[], artigos: ArtigoBlog[
 
 /** Resumo automático (primeiras palavras do texto) quando o autor não escreve um. */
 export function resumoAutomatico(md: string, max = 200): string {
-  const texto = md.replace(/[#>*_`\[\]()!-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const texto = md.replace(/[#>*_`\[\]()!+=-]/g, ' ').replace(/\s+/g, ' ').trim();
   if (texto.length <= max) return texto;
   return texto.slice(0, max).replace(/\s+\S*$/, '') + '…';
 }

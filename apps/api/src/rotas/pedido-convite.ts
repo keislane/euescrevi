@@ -29,7 +29,7 @@ pedidoConvite.post('/', async (c) => {
   const [pendente] = await pool.query<RowDataPacket[]>("SELECT id FROM invite_requests WHERE email = ? AND status = 'pendente' LIMIT 1", [r.data.email]);
   if (!cadastrada[0] && !pendente[0]) {
     await pool.query('INSERT INTO invite_requests (email, name, message, adult_confirmed_at, terms_version) VALUES (?, ?, ?, ?, ?)', [r.data.email, `${r.data.nome} ${r.data.sobrenome}`, r.data.mensagem || null, new Date(), cfg.versaoTermos]);
-    await avisarAdmins('pedido_convite', 'Novo pedido de convite', `${r.data.nome} ${r.data.sobrenome} pediu um convite.`, null);
+    await avisarAdmins('pedido_convite', 'Novo pedido de convite', `${r.data.nome} ${r.data.sobrenome} pediu um convite.`, '/admin/geral');
   }
   return c.json({ ok: true, mensagem: 'Pedido recebido! Se for aprovado, você recebe o convite por e-mail.' }, 201);
 });

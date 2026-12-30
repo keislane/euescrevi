@@ -116,7 +116,7 @@ auth.post('/cadastro', async (c) => {
     await conn.commit();
 
     await criarSessao(c, userId);
-    if (papel !== 'admin') await avisarAdmins('novo_cadastro', 'Nova conta criada', `${d.nome} ${d.sobrenome} (@${d.username}) criou a conta.`, null);
+    if (papel !== 'admin') await avisarAdmins('novo_cadastro', 'Nova conta criada', `${d.nome} ${d.sobrenome} (@${d.username}) criou a conta.`, '/admin/geral');
     return c.json({ usuario: { id: userId, username: d.username, nome: `${d.nome} ${d.sobrenome}`, papel } }, 201);
   } catch (e) {
     await conn.rollback().catch(() => undefined);

@@ -50,7 +50,7 @@ blogPublico.post('/:slug/comentarios', exigeLogin, async (c) => {
   if (!a) return c.json({ erro: 'Artigo não encontrado.' }, 404);
   if (!permitir(`blog-comentar:${u.id}`, 10, 600_000)) return c.json({ erro: 'Calma, um instante.' }, 429);
   const [ins] = await getPool().query<ResultSetHeader>('INSERT INTO blog_comments (article_id, user_id, texto) VALUES (?, ?, ?)', [a.id, u.id, corpo.data.texto]);
-  if (u.papel !== 'admin') await avisarAdmins('comentario_blog', 'Novo comentário no blog', `${u.nome} comentou em "${a.titulo}".`, null);
+  if (u.papel !== 'admin') await avisarAdmins('comentario_blog', 'Novo comentário no blog', `${u.nome} comentou em "${a.titulo}".`, '/admin/blog');
   return c.json({ id: ins.insertId }, 201);
 });
 
