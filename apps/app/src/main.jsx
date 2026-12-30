@@ -1179,6 +1179,119 @@ function PainelDescobrir() {
   );
 }
 
+function PedirConvite() {
+  const [aberto, setAberto] = React.useState(false);
+  const [f, setF] = React.useState({ email: '', nome: '', mensagem: '' });
+  const [msg, setMsg] = React.useState('');
+  const [erro, setErro] = React.useState('');
+  if (!aberto) return <p><button onClick={() => setAberto(true)}>Pedir convite</button></p>;
+  async function enviar(e) {
+    e.preventDefault();
+    setErro(''); setMsg('');
+    const r = await chamar('/publico/pedido-convite', { method: 'POST', body: { email: f.email, nome: f.nome || undefined, mensagem: f.mensagem || undefined } });
+    if (r.ok) setMsg(r.dados.mensagem); else setErro(r.dados.erro || 'Erro.');
+  }
+  return (
+    <form onSubmit={enviar} style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+      <h2>Pedir convite</h2>
+      <p>O Eu escrevi é por convite. Deixe seu e-mail e a administração avalia.</p>
+      <Campo rotulo="E-mail" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
+      <Campo rotulo="Seu nome (opcional)" value={f.nome} maxLength={60} onChange={(e) => setF({ ...f, nome: e.target.value })} />
+      <Campo rotulo="Mensagem (opcional)" value={f.mensagem} maxLength={500} onChange={(e) => setF({ ...f, mensagem: e.target.value })} />
+      <button style={estilo.botao}>Enviar pedido</button>
+      {msg && <p>{msg}</p>}
+      {erro && <p style={estilo.erro}>{erro}</p>}
+    </form>
+  );
+}
+
+function Timer() {
+  const [aberto, setAberto] = React.useState(false);
+  const [fim, setFim] = React.useState(null);
+  const [resta, setResta] = React.useState(0);
+  const [custom, setCustom] = React.useState('');
+  React.useEffect(() => {
+    if (!fim) return undefined;
+    const t = setInterval(() => {
+      const r = Math.max(0, Math.round((fim - Date.now()) / 1000));
+      setResta(r);
+      if (r === 0) {
+        setFim(null);
+        try { navigator.vibrate?.([300, 100, 300]); } catch { /* sem vibração */ }
+      }
+    }, 250);
+    return () => clearInterval(t);
+  }, [fim]);
+  if (!aberto) return <p><button onClick={() => setAberto(true)}>Timer</button></p>;
+  function iniciar(min) {
+    const m = Number(min);
+    if (!m || m < 1 || m > 180) return;
+    setResta(m * 60);
+    setFim(Date.now() + m * 60_000);
+  }
+  const mm = String(Math.floor(resta / 60)).padStart(2, '0');
+  const ss = String(resta % 60).padStart(2, '0');
+  return (
+    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+      <h2>Timer</h2>
+      <p style={{ fontSize: 48, fontFamily: 'Georgia, serif', margin: '8px 0' }}>{mm}:{ss}</p>
+      {fim ? <button onClick={() => { setFim(null); setResta(0); }}>Parar</button> : (
+        <>
+          {[5, 10, 15, 20].map((m) => <button key={m} onClick={() => iniciar(m)}>{m} min</button>)}{' '}
+          <input type="number" min="1" max="180" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="min" style={{ width: 70 }} /> <button onClick={() => iniciar(custom)}>Iniciar</button>
+        </>
+      )}
+    </section>
+  );
+}
+
+function PainelGeral() {
+  const [aberto, setAberto] = React.useState(false);
+  const [pedidos, setPedidos] = React.useState([]);
+  const [usuarios, setUsuarios] = React.useState([]);
+  const [msg, setMsg] = React.useState('');
+  const carregar = React.useCallback(async () => {
+    const [p, u] = await Promise.all([chamar('/admin/geral/pedidos-convite'), chamar('/admin/geral/usuarios')]);
+    if (p.ok) setPedidos(p.dados.pedidos);
+    if (u.ok) setUsuarios(u.dados.usuarios);
+  }, []);
+  React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
+  if (!aberto) return <p><button onClick={() => setAberto(true)}>Abrir administração geral (admin)</button></p>;
+  async function aprovar(p) {
+    const r = await chamar(`/admin/geral/pedidos-convite/${p.id}/aprovar`, { method: 'POST' });
+    if (!r.ok) return setMsg(r.dados.erro || 'Erro.');
+    setMsg(r.dados.emailEnviado ? `Convite enviado para ${p.email}.` : `O e-mail não saiu. Envie este link manualmente para ${p.email}: ${r.dados.link}`);
+    carregar();
+  }
+  async function status(x, novo) {
+    if (novo === 'suspenso' && !window.confirm(`Suspender ${x.nome}? Ela perde o acesso na hora.`)) return;
+    const r = await chamar(`/admin/geral/usuarios/${x.id}/status`, { method: 'PUT', body: { status: novo } });
+    if (!r.ok) setMsg(r.dados.erro || 'Erro.');
+    carregar();
+  }
+  return (
+    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+      <h2>Administração geral</h2>
+      {msg && <p style={{ wordBreak: 'break-all' }}>{msg}</p>}
+      <h3>Pedidos de convite ({pedidos.length})</h3>
+      {pedidos.map((p) => (
+        <p key={p.id}>{p.nome ? `${p.nome} · ` : ''}{p.email}{p.mensagem ? ` — "${p.mensagem}"` : ''}{' '}
+          <button onClick={() => aprovar(p)}>Aprovar e enviar</button>{' '}
+          <button onClick={async () => { await chamar(`/admin/geral/pedidos-convite/${p.id}/recusar`, { method: 'POST' }); carregar(); }}>Recusar</button></p>
+      ))}
+      <h3>Pessoas ({usuarios.length})</h3>
+      {usuarios.map((x) => (
+        <p key={x.id} style={{ opacity: x.status === 'suspenso' ? 0.5 : 1 }}>
+          {x.nome} (@{x.username}) · {x.email}{x.papel === 'admin' ? ' · admin' : ''}{x.status === 'suspenso' ? ' · suspensa' : ''}{' '}
+          {x.papel !== 'admin' && (x.status === 'suspenso'
+            ? <button onClick={() => status(x, 'ativo')}>Reativar</button>
+            : <button onClick={() => status(x, 'suspenso')}>Suspender</button>)}
+        </p>
+      ))}
+    </section>
+  );
+}
+
 function PainelBlog() {
   const [aberto, setAberto] = React.useState(false);
   const [artigos, setArtigos] = React.useState([]);
@@ -1372,6 +1485,7 @@ function App() {
           ) : (
             <Cadastro aoEntrar={carregar} />
           )}
+          <PedirConvite />
           <PreviaPublica />
         </>
       )}
@@ -1386,12 +1500,14 @@ function App() {
           <Clubes />
           <Missoes />
           <OQueLer />
+          <Timer />
           <Descobrir />
           <Estante /></UsuarioCtx.Provider>
           <Avisos usuario={usuario} />
           <Perfil usuario={usuario} aoSalvar={carregar} />
           {usuario.papel === 'admin' && <EmailTeste />}
           {usuario.papel === 'admin' && <PainelBlog />}
+          {usuario.papel === 'admin' && <PainelGeral />}
           {usuario.papel === 'admin' && <PainelMissoes />}
           {usuario.papel === 'admin' && <PainelDescobrir />}
           <Convites />
