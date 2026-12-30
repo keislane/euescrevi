@@ -6,6 +6,7 @@ import { dataValida, hojeBrasilia } from '../idade.js';
 import { livrosConcluidos, percentualBiblia, progressoPorLivro, type LivroDaLista } from '../leitura.js';
 import { log } from '../log.js';
 import { permitir } from '../limite.js';
+import { recalcularAbertos } from '../ranking.js';
 import { exigeLogin, type Usuario } from '../sessao.js';
 
 export const leituras = new Hono<{ Variables: { usuario: Usuario } }>();
@@ -77,6 +78,7 @@ leituras.post('/', async (c) => {
       );
     }
     await conn.commit();
+    await recalcularAbertos(u.id, u.lista);
     return c.json({ ok: true, data, registrados: novosCapitulos });
   } catch (e) {
     await conn.rollback().catch(() => undefined);
@@ -126,6 +128,7 @@ leituras.delete('/:id{[0-9]+}', async (c) => {
     await conn.query('DELETE FROM readings WHERE id = ? AND user_id = ?', [id, u.id]);
     await limparDia(conn, u.id, l.data as string);
     await conn.commit();
+    await recalcularAbertos(u.id, u.lista);
     return c.json({ ok: true });
   } catch (e) {
     await conn.rollback().catch(() => undefined);
@@ -147,6 +150,7 @@ leituras.delete('/dia/:data', async (c) => {
     await conn.query('UPDATE reading_days SET manual = 0 WHERE user_id = ? AND read_on = ?', [u.id, data]);
     await limparDia(conn, u.id, data);
     await conn.commit();
+    await recalcularAbertos(u.id, u.lista);
     return c.json({ ok: true });
   } catch (e) {
     await conn.rollback().catch(() => undefined);

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from '../db.js';
 import { enviarEmail } from '../email.js';
+import { recalcularAbertos } from '../ranking.js';
 import { exigeAdmin, exigeLogin, type Usuario } from '../sessao.js';
 
 export const eu = new Hono<{ Variables: { usuario: Usuario } }>();
@@ -33,7 +34,9 @@ eu.patch('/', async (c) => {
     d.lista ?? null,
     u.id,
   ]);
-  return c.json({ usuario: { ...u, nome: d.nome ?? u.nome, lista: d.lista ?? u.lista } });
+  const lista = d.lista ?? u.lista;
+  if (lista !== u.lista) await recalcularAbertos(u.id, lista);
+  return c.json({ usuario: { ...u, nome: d.nome ?? u.nome, lista } });
 });
 
 // Teste de envio de e-mail, só para admin.

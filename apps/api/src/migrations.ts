@@ -166,4 +166,43 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '005_rankings',
+    statements: [
+      // Quem quer aparecer em cada ranking global (padrão: ninguém).
+      `CREATE TABLE IF NOT EXISTS ranking_optin (
+         user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+         frequencia TINYINT(1) NOT NULL DEFAULT 0,
+         livros TINYINT(1) NOT NULL DEFAULT 0,
+         CONSTRAINT fk_optin_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // Acumuladores por pessoa e período. Só períodos abertos são atualizados; os encerrados ficam congelados.
+      // participa: preenchido no fechamento do período (NULL enquanto aberto).
+      `CREATE TABLE IF NOT EXISTS ranking_entries (
+         tipo ENUM('frequencia','livros') NOT NULL,
+         periodo ENUM('semana','mes','ano') NOT NULL,
+         chave VARCHAR(10) NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         valor INT UNSIGNED NOT NULL,
+         participa TINYINT(1) NULL,
+         PRIMARY KEY (tipo, periodo, chave, user_id),
+         KEY ix_rank_valor (tipo, periodo, chave, valor),
+         KEY ix_rank_user (user_id),
+         CONSTRAINT fk_rank_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // Períodos já fechados, com o destaque (quem ficou em 1º, empates incluídos).
+      `CREATE TABLE IF NOT EXISTS ranking_periods (
+         periodo ENUM('semana','mes','ano') NOT NULL,
+         chave VARCHAR(10) NOT NULL,
+         inicio DATE NOT NULL,
+         fim DATE NOT NULL,
+         fechado_em DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         destaque_frequencia TEXT NOT NULL,
+         destaque_livros TEXT NOT NULL,
+         PRIMARY KEY (periodo, chave)
+       ) ${TABELA}`,
+    ],
+  },
 ];

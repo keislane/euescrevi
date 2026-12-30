@@ -320,6 +320,76 @@ function Leitura({ usuario }) {
   );
 }
 
+function Rankings() {
+  const [opt, setOpt] = React.useState(null);
+  const [tipo, setTipo] = React.useState('frequencia');
+  const [periodo, setPeriodo] = React.useState('semana');
+  const [dados, setDados] = React.useState(null);
+
+  const carregar = React.useCallback(async () => {
+    const r = await chamar(`/rankings/${tipo}?periodo=${periodo}`);
+    setDados(r.ok ? r.dados : null);
+  }, [tipo, periodo]);
+
+  React.useEffect(() => {
+    chamar('/rankings/participacao').then((r) => r.ok && setOpt(r.dados));
+  }, []);
+  React.useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  async function mudar(campo, valor) {
+    const novo = { ...opt, [campo]: valor };
+    setOpt(novo);
+    await chamar('/rankings/participacao', { method: 'PUT', body: novo });
+    carregar();
+  }
+  const br = (iso) => iso.split('-').reverse().join('/');
+  return (
+    <section>
+      <h2>Rankings</h2>
+      {opt && (
+        <p>
+          <label><input type="checkbox" checked={opt.frequencia} onChange={(e) => mudar('frequencia', e.target.checked)} /> Participar do ranking de Frequência</label>
+          <br />
+          <label><input type="checkbox" checked={opt.livros} onChange={(e) => mudar('livros', e.target.checked)} /> Participar do ranking de Livros</label>
+        </p>
+      )}
+      <p>
+        {['frequencia', 'livros'].map((t) => (
+          <button key={t} onClick={() => setTipo(t)} disabled={tipo === t}>{t === 'frequencia' ? 'Frequência' : 'Livros'}</button>
+        ))}{' '}
+        {['semana', 'mes', 'ano'].map((p) => (
+          <button key={p} onClick={() => setPeriodo(p)} disabled={periodo === p}>{p === 'mes' ? 'Mês' : p === 'semana' ? 'Semana' : 'Ano'}</button>
+        ))}
+      </p>
+      {dados && (
+        <div>
+          <p>
+            {br(dados.inicio)} a {br(dados.fim)} {dados.aberto ? '(em andamento)' : '(encerrado)'} · Meu total: <b>{dados.meuValor}</b>
+          </p>
+          {dados.oculto ? (
+            <p>O ranking anual aparece em 1º de janeiro. Os seus totais ficam sempre visíveis.</p>
+          ) : (
+            <>
+              {dados.podio.length === 0 && <p>Ninguém no ranking neste período ainda.</p>}
+              <ol style={{ listStyle: 'none', padding: 0 }}>
+                {dados.podio.map((x) => (
+                  <li key={x.username} style={{ fontWeight: x.eu ? 700 : 400 }}>{x.posicao}º {x.nome} (@{x.username}): {x.valor}</li>
+                ))}
+              </ol>
+              {dados.minhaPosicao && dados.minhaPosicao.posicao > 3 && (
+                <p>Você: {dados.minhaPosicao.posicao}º com {dados.minhaPosicao.valor}</p>
+              )}
+              {!dados.aberto && dados.destaque?.length > 0 && <p>Destaque: {dados.destaque.join(', ')}</p>}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Convites() {
   const [dados, setDados] = React.useState(null);
   const [novo, setNovo] = React.useState(null);
@@ -415,6 +485,7 @@ function App() {
           <p>Olá, <strong>{usuario.nome}</strong> (@{usuario.username}){usuario.papel === 'admin' ? ' · admin' : ''}.</p>
           <p><button style={estilo.botao} onClick={sair}>Sair</button></p>
           <Leitura usuario={usuario} key={usuario.lista} />
+          <Rankings />
           <Perfil usuario={usuario} aoSalvar={carregar} />
           {usuario.papel === 'admin' && <EmailTeste />}
           <Convites />

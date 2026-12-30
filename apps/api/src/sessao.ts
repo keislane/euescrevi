@@ -82,7 +82,8 @@ export const exigeAdmin = createMiddleware<Env>(async (c, next) => {
 
 /** Ações que alteram dados só valem se vierem do app. */
 export const conferirOrigem = createMiddleware(async (c, next) => {
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method)) {
+  // /interno/* é chamado pelo cron do servidor (sem navegador) e se autentica por chave própria.
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method) && !c.req.path.startsWith('/interno/')) {
     const origem = c.req.header('origin');
     if (!origem || !cfg.origens.includes(origem)) return c.json({ erro: 'Origem não permitida.' }, 403);
   }

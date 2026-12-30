@@ -1,0 +1,31 @@
+import { Hono } from 'hono';
+import { cfg } from '../config.js';
+import { iguaisSemVazar } from '../crypto.js';
+import { ipDe } from '../sessao.js';
+import { permitir } from '../limite.js';
+import { fecharEncerrados, recalcularTodos } from '../ranking.js';
+import { log } from '../log.js';
+
+// Endpoints do cron do servidor. Autenticados pela chave CRON_KEY (cabeçalho x-cron-key).
+export const interno = new Hono();
+
+interno.use('*', async (c, next) => {
+  if (!cfg.cronKey) return c.json({ erro: 'Indisponível.' }, 503);
+  if (!permitir(`interno:${ipDe(c)}`, 30, 60_000)) return c.json({ erro: 'Muitas tentativas.' }, 429);
+  const chave = c.req.header('x-cron-key') ?? '';
+  if (!iguaisSemVazar(chave, cfg.cronKey)) return c.json({ erro: 'Não autorizado.' }, 401);
+  await next();
+});
+
+/** Roda a cada 15 minutos: fecha períodos encerrados. */
+interno.post('/cron', async (c) => {
+  const fechados = await fecharEncerrados();
+  log.info(`Cron executado (períodos fechados: ${fechados})`);
+  return c.json({ ok: true, fechados });
+});
+
+/** Preenchimento/conferência dos acumuladores dos períodos abertos (uso manual). */
+interno.post('/recalcular', async (c) => {
+  const pessoas = await recalcularTodos();
+  return c.json({ ok: true, pessoas });
+});
