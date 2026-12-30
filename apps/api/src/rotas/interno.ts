@@ -3,6 +3,7 @@ import { cfg } from '../config.js';
 import { iguaisSemVazar } from '../crypto.js';
 import { ipDe } from '../sessao.js';
 import { permitir } from '../limite.js';
+import { fecharClubes } from '../clubes-fechamento.js';
 import { fecharEncerrados, recalcularTodos } from '../ranking.js';
 import { log } from '../log.js';
 
@@ -20,8 +21,9 @@ interno.use('*', async (c, next) => {
 /** Roda a cada 15 minutos: fecha períodos encerrados. */
 interno.post('/cron', async (c) => {
   const fechados = await fecharEncerrados();
-  log.info(`Cron executado (períodos fechados: ${fechados})`);
-  return c.json({ ok: true, fechados });
+  const clubes = await fecharClubes();
+  log.info(`Cron executado (períodos fechados: ${fechados}, clubes encerrados: ${clubes})`);
+  return c.json({ ok: true, fechados, clubes });
 });
 
 /** Preenchimento/conferência dos acumuladores dos períodos abertos (uso manual). */

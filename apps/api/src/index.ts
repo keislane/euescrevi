@@ -7,6 +7,7 @@ import { log } from './log.js';
 import { biblia } from './biblia.js';
 import { auth } from './rotas/auth.js';
 import { clubes } from './rotas/clubes.js';
+import { grupos } from './rotas/grupos.js';
 import { interno } from './rotas/interno.js';
 import { leituras } from './rotas/leituras.js';
 import { notificacoes } from './rotas/notificacoes.js';
@@ -55,6 +56,7 @@ app.use('/rankings/*', async (c, next) => (bancoConfigurado && estadoBanco.conec
 app.route('/rankings', rankings);
 app.use('/clubes/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
 app.route('/clubes', clubes);
+app.route('/clubes', grupos);
 app.use('/notificacoes/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
 app.route('/notificacoes', notificacoes);
 app.use('/interno/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));

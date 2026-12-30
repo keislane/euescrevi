@@ -232,4 +232,84 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '007_clubes',
+    statements: [
+      `CREATE TABLE IF NOT EXISTS clubs (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         nome VARCHAR(60) NOT NULL,
+         descricao VARCHAR(500) NOT NULL DEFAULT '',
+         tipo ENUM('frequencia','livros') NOT NULL,
+         privacidade ENUM('publico','privado') NOT NULL DEFAULT 'publico',
+         lista ENUM('protestante','catolica') NULL,
+         book_id SMALLINT UNSIGNED NULL,
+         inicio DATE NOT NULL,
+         fim DATE NOT NULL,
+         status ENUM('ativo','encerrado') NOT NULL DEFAULT 'ativo',
+         created_by BIGINT UNSIGNED NOT NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         encerrado_em DATETIME(3) NULL,
+         KEY ix_clubs_status (status, privacidade),
+         CONSTRAINT fk_clubs_user FOREIGN KEY (created_by) REFERENCES users (id),
+         CONSTRAINT fk_clubs_book FOREIGN KEY (book_id) REFERENCES bible_books (id)
+       ) ${TABELA}`,
+
+      // joined_on: dia da entrada (Brasília). No clube de livros só contam leituras desse dia em diante.
+      `CREATE TABLE IF NOT EXISTS club_members (
+         club_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         papel ENUM('admin','coadmin','membro') NOT NULL DEFAULT 'membro',
+         joined_on DATE NOT NULL,
+         joined_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         PRIMARY KEY (club_id, user_id),
+         KEY ix_cm_user (user_id),
+         CONSTRAINT fk_cm_club FOREIGN KEY (club_id) REFERENCES clubs (id) ON DELETE CASCADE,
+         CONSTRAINT fk_cm_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // Pedidos de participação em clubes públicos.
+      `CREATE TABLE IF NOT EXISTS club_requests (
+         club_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         status ENUM('pendente','aceito','recusado') NOT NULL DEFAULT 'pendente',
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         PRIMARY KEY (club_id, user_id),
+         CONSTRAINT fk_cr_club FOREIGN KEY (club_id) REFERENCES clubs (id) ON DELETE CASCADE,
+         CONSTRAINT fk_cr_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // Convites: por código (uso único, validade, revogável) ou direto a uma pessoa.
+      `CREATE TABLE IF NOT EXISTS club_invites (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         club_id BIGINT UNSIGNED NOT NULL,
+         kind ENUM('codigo','direto') NOT NULL,
+         code_hash CHAR(64) NULL,
+         invitee_id BIGINT UNSIGNED NULL,
+         created_by BIGINT UNSIGNED NOT NULL,
+         status ENUM('pendente','usado','revogado','expirado','recusado') NOT NULL DEFAULT 'pendente',
+         expires_at DATETIME(3) NOT NULL,
+         used_by BIGINT UNSIGNED NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         UNIQUE KEY uq_ci_code (code_hash),
+         KEY ix_ci_club (club_id, status),
+         KEY ix_ci_invitee (invitee_id, status),
+         CONSTRAINT fk_ci_club FOREIGN KEY (club_id) REFERENCES clubs (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // Classificação final congelada de clubes encerrados (área de histórico).
+      `CREATE TABLE IF NOT EXISTS club_results (
+         club_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         posicao INT UNSIGNED NOT NULL,
+         valor INT UNSIGNED NOT NULL,
+         concluiu_em DATE NULL,
+         PRIMARY KEY (club_id, user_id),
+         CONSTRAINT fk_cres_club FOREIGN KEY (club_id) REFERENCES clubs (id) ON DELETE CASCADE,
+         CONSTRAINT fk_cres_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // Quem não quer receber convites diretos para clubes.
+      'ALTER TABLE users ADD COLUMN silenciar_convites_clube TINYINT(1) NOT NULL DEFAULT 0',
+    ],
+  },
 ];

@@ -9,15 +9,20 @@ import { exigeAdmin, exigeLogin, type Usuario } from '../sessao.js';
 export const eu = new Hono<{ Variables: { usuario: Usuario } }>();
 eu.use('*', exigeLogin);
 
-eu.get('/', (c) => c.json({ usuario: c.get('usuario') }));
+eu.get('/', async (c) => {
+  const u = c.get('usuario');
+  const [r] = await getPool().query<RowDataPacket[]>('SELECT silenciar_convites_clube AS s FROM users WHERE id = ?', [u.id]);
+  return c.json({ usuario: { ...u, silenciarConvitesClube: Boolean(r[0]?.s) } });
+});
 
 const perfilSchema = z
   .object({
     nome: z.string().trim().min(1, 'Informe seu nome.').max(60, 'O nome pode ter até 60 caracteres.'),
     lista: z.enum(['protestante', 'catolica'], { message: 'Lista inválida.' }),
+    silenciarConvitesClube: z.boolean(),
   })
   .partial()
-  .refine((d) => d.nome !== undefined || d.lista !== undefined, 'Nada para alterar.');
+  .refine((d) => d.nome !== undefined || d.lista !== undefined || d.silenciarConvitesClube !== undefined, 'Nada para alterar.');
 
 eu.patch('/', async (c) => {
   const u = c.get('usuario');
@@ -29,11 +34,10 @@ eu.patch('/', async (c) => {
     const [n] = await getPool().query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM bible_book_lists WHERE lista = 'catolica'");
     if (Number(n[0]?.n ?? 0) === 0) return c.json({ erro: 'A lista católica ainda não está disponível.' }, 409);
   }
-  await getPool().query('UPDATE users SET display_name = COALESCE(?, display_name), bible_list = COALESCE(?, bible_list) WHERE id = ?', [
-    d.nome ?? null,
-    d.lista ?? null,
-    u.id,
-  ]);
+  await getPool().query(
+    'UPDATE users SET display_name = COALESCE(?, display_name), bible_list = COALESCE(?, bible_list), silenciar_convites_clube = COALESCE(?, silenciar_convites_clube) WHERE id = ?',
+    [d.nome ?? null, d.lista ?? null, d.silenciarConvitesClube === undefined ? null : d.silenciarConvitesClube ? 1 : 0, u.id],
+  );
   const lista = d.lista ?? u.lista;
   if (lista !== u.lista) await recalcularAbertos(u.id, lista);
   return c.json({ usuario: { ...u, nome: d.nome ?? u.nome, lista } });

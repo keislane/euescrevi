@@ -1,0 +1,126 @@
+// Integração manual dos clubes (precisa de MariaDB de teste, API em PORT=3999 e CLI "mariadb").
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+
+const API = process.env.API ?? 'http://127.0.0.1:3999';
+const ORIGEM = 'http://localhost:5173';
+const BANCO = process.env.BANCO ?? 'euescrevi_teste';
+
+async function pedir(caminho, { metodo = 'GET', corpo, cookie, cabecalhos = {} } = {}) {
+  const r = await fetch(API + caminho, {
+    method: metodo,
+    headers: { 'Content-Type': 'application/json', Origin: ORIGEM, ...(cookie ? { Cookie: cookie } : {}), ...cabecalhos },
+    body: corpo ? JSON.stringify(corpo) : undefined,
+  });
+  const dados = await r.json().catch(() => ({}));
+  return { status: r.status, dados, cookie: (r.headers.get('set-cookie') ?? '').split(';')[0] };
+}
+const ok = (r, s = 200) => assert.equal(r.status, s, JSON.stringify(r.dados));
+
+const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+const mais = (n) => new Date(Date.parse(hoje + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
+const ana = await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'ana', senha: 'senha-bem-longa-1' } });
+ok(ana);
+async function novaPessoa(username) {
+  const cv = await pedir('/convites', { metodo: 'POST', cookie: ana.cookie });
+  ok(cv, 201);
+  const r = await pedir('/auth/cadastro', { metodo: 'POST', corpo: { codigo: cv.dados.codigo, username, nome: username[0].toUpperCase() + username.slice(1), email: `${username}@exemplo.com`, senha: 'senha-bem-longa-1', nascimento: '1992-02-02', maiorDeIdade: true } });
+  ok(r, 201);
+  return r;
+}
+const bia = await novaPessoa('bia');
+const caio = await novaPessoa('caio');
+
+// Criação: validações
+ok(await pedir('/clubes', { metodo: 'POST', cookie: ana.cookie, corpo: { nome: 'x', privacidade: 'publico', tipo: 'frequencia', inicio: mais(-1), fim: mais(5) } }), 400);
+ok(await pedir('/clubes', { metodo: 'POST', cookie: ana.cookie, corpo: { nome: 'Passado', privacidade: 'publico', tipo: 'frequencia', inicio: mais(-1), fim: mais(5) } }), 400);
+const freq = await pedir('/clubes', { metodo: 'POST', cookie: ana.cookie, corpo: { nome: 'Frequência de verão', descricao: 'Ler todo dia', privacidade: 'publico', tipo: 'frequencia', inicio: hoje, fim: mais(6) } });
+ok(freq, 201);
+const livros = await pedir('/clubes', { metodo: 'POST', cookie: ana.cookie, corpo: { nome: 'Obadias juntos', privacidade: 'privado', tipo: 'livros', livro: 31, dias: 3 } });
+ok(livros, 201);
+const F = freq.dados.id, L = livros.dados.id;
+
+// Privado some para quem não é membro; público aparece em descobrir
+ok(await pedir(`/clubes/${L}`, { cookie: bia.cookie }), 404);
+const desc = await pedir('/clubes/descobrir', { cookie: bia.cookie });
+assert.ok(desc.dados.clubes.some((c) => c.id === F) && !desc.dados.clubes.some((c) => c.id === L));
+ok(await pedir(`/clubes/${F}`, { cookie: bia.cookie }));
+
+// Pedido, notificação ao admin, aceite
+ok(await pedir(`/clubes/${F}/solicitar`, { metodo: 'POST', cookie: bia.cookie }));
+ok(await pedir(`/clubes/${F}/solicitar`, { metodo: 'POST', cookie: bia.cookie }));
+assert.equal((await pedir(`/clubes/${F}`, { cookie: ana.cookie })).dados.pendencias, 1);
+ok(await pedir(`/clubes/${F}/pedidos`, { cookie: bia.cookie }), 403);
+const pedidos = await pedir(`/clubes/${F}/pedidos`, { cookie: ana.cookie });
+ok(await pedir(`/clubes/${F}/pedidos/${pedidos.dados.pedidos[0].id}/aceitar`, { metodo: 'POST', cookie: ana.cookie }));
+assert.equal((await pedir(`/clubes/${F}`, { cookie: bia.cookie })).dados.meuPapel, 'membro');
+const nAna = await pedir('/notificacoes', { cookie: ana.cookie });
+assert.ok(nAna.dados.notificacoes.some((n) => n.tipo === 'clube_pedido'));
+assert.equal(nAna.dados.notificacoes.filter((n) => n.tipo === 'clube_pedido').length, 1, 'pedido repetido não notifica de novo');
+assert.ok((await pedir('/notificacoes', { cookie: bia.cookie })).dados.notificacoes.some((n) => n.tipo === 'clube_aceito'));
+
+// Código de convite para o privado: uso único
+const cod = await pedir(`/clubes/${L}/codigos`, { metodo: 'POST', cookie: ana.cookie });
+ok(cod, 201);
+ok(await pedir('/clubes/entrar', { metodo: 'POST', cookie: bia.cookie, corpo: { codigo: 'codigo-que-nao-existe' } }), 400);
+ok(await pedir('/clubes/entrar', { metodo: 'POST', cookie: bia.cookie, corpo: { codigo: cod.dados.codigo } }));
+ok(await pedir('/clubes/entrar', { metodo: 'POST', cookie: caio.cookie, corpo: { codigo: cod.dados.codigo } }), 400);
+ok(await pedir(`/clubes/${L}`, { cookie: bia.cookie }));
+
+// Convite direto: resposta neutra, exista a pessoa ou não
+const c1 = await pedir(`/clubes/${F}/convidar`, { metodo: 'POST', cookie: ana.cookie, corpo: { alvo: '@caio' } });
+const c2 = await pedir(`/clubes/${F}/convidar`, { metodo: 'POST', cookie: ana.cookie, corpo: { alvo: '@fantasma' } });
+ok(c1); ok(c2);
+assert.deepEqual(c1.dados, c2.dados);
+const rec = await pedir('/clubes/convites-recebidos', { cookie: caio.cookie });
+assert.equal(rec.dados.convites.length, 1);
+ok(await pedir(`/clubes/convites-recebidos/${rec.dados.convites[0].id}/aceitar`, { metodo: 'POST', cookie: caio.cookie }));
+assert.equal((await pedir(`/clubes/${F}`, { cookie: caio.cookie })).dados.meuPapel, 'membro');
+// Convite silenciado
+ok(await pedir('/eu', { metodo: 'PATCH', cookie: bia.cookie, corpo: { silenciarConvitesClube: true } }));
+
+// Leituras: frequência e livro
+ok(await pedir('/leituras', { metodo: 'POST', cookie: ana.cookie, corpo: { livro: 31, capitulos: [1] } }));
+ok(await pedir('/leituras', { metodo: 'POST', cookie: bia.cookie, corpo: {} }));
+const rf = await pedir(`/clubes/${F}`, { cookie: ana.cookie });
+const porNome = Object.fromEntries(rf.dados.ranking.map((r) => [r.username, r]));
+assert.equal(porNome.ana.valor, 1);
+assert.equal(porNome.bia.valor, 1);
+assert.equal(porNome.caio.valor, 0);
+assert.equal(porNome.ana.posicao, 1);
+assert.equal(porNome.caio.posicao, 3);
+const rl = await pedir(`/clubes/${L}`, { cookie: ana.cookie });
+assert.equal(rl.dados.ranking[0].username, 'ana');
+assert.equal(rl.dados.ranking[0].concluiuEm, hoje);
+assert.equal(rl.dados.clube.livroNome, 'Obadias');
+
+// Papéis
+ok(await pedir(`/clubes/${F}/coadmins/${(await pedir(`/clubes/${F}/membros`, { cookie: ana.cookie })).dados.membros.find((m) => m.username === 'bia').id}`, { metodo: 'POST', cookie: ana.cookie }));
+ok(await pedir(`/clubes/${F}/prorrogar`, { metodo: 'POST', cookie: bia.cookie }), 403);
+const pr = await pedir(`/clubes/${F}/prorrogar`, { metodo: 'POST', cookie: ana.cookie });
+ok(pr);
+assert.equal(pr.dados.fim, mais(13));
+ok(await pedir(`/clubes/${F}`, { metodo: 'PATCH', cookie: ana.cookie, corpo: { nome: 'Outro nome' } }), 409);
+ok(await pedir(`/clubes/${F}`, { metodo: 'PATCH', cookie: ana.cookie, corpo: { descricao: 'Nova', privacidade: 'privado' } }));
+ok(await pedir(`/clubes/${F}`, { cookie: (await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'caio', senha: 'senha-bem-longa-1' } })).cookie }));
+
+// Admin sai do clube de livros: Bia (mais antiga) assume
+ok(await pedir(`/clubes/${L}/sair`, { metodo: 'DELETE', cookie: ana.cookie }));
+assert.equal((await pedir(`/clubes/${L}`, { cookie: bia.cookie })).dados.meuPapel, 'admin');
+// Frequência: admin sai, coadmin Bia assume
+ok(await pedir(`/clubes/${F}/sair`, { metodo: 'DELETE', cookie: ana.cookie }));
+assert.equal((await pedir(`/clubes/${F}`, { cookie: bia.cookie })).dados.meuPapel, 'admin');
+
+// Encerramento pelo cron: congela a classificação
+execSync(`mariadb -uroot ${BANCO} -e "UPDATE clubs SET fim = '${mais(-1)}' WHERE id = ${F}"`);
+const cron = await pedir('/interno/cron', { metodo: 'POST', cabecalhos: { 'x-cron-key': process.env.CRON_KEY ?? 'chave-de-teste', Origin: '' } });
+ok(cron);
+assert.equal(cron.dados.clubes, 1);
+const fim = await pedir(`/clubes/${F}`, { cookie: bia.cookie });
+assert.equal(fim.dados.clube.status, 'encerrado');
+assert.equal(fim.dados.ranking.length, 2); // Ana saiu antes do fim e não entra no resultado final
+ok(await pedir(`/clubes/${F}/prorrogar`, { metodo: 'POST', cookie: bia.cookie }), 409);
+const meus = await pedir('/clubes/meus', { cookie: bia.cookie });
+assert.equal(meus.dados.encerrados.length, 1);
+console.log('Clubes OK');

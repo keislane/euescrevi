@@ -390,6 +390,8 @@ function Rankings() {
   );
 }
 
+const UsuarioCtx = React.createContext(null);
+
 function Sino() {
   const [dados, setDados] = React.useState(null);
   const [aberto, setAberto] = React.useState(false);
@@ -463,6 +465,217 @@ function ClubeAno() {
         ))}
       </ol>
       {d.ranking.length === 0 && <p>Ninguém registrou capítulos ainda.</p>}
+    </section>
+  );
+}
+
+function CriarClube({ usuario, aoCriar }) {
+  const [livros, setLivros] = React.useState([]);
+  const [f, setF] = React.useState({ nome: '', descricao: '', privacidade: 'publico', tipo: 'frequencia', inicio: hojeBr(), fim: '', livro: '', dias: '7', lista: usuario.lista });
+  const [msg, setMsg] = React.useState('');
+  React.useEffect(() => {
+    chamar('/biblia/livros?lista=' + f.lista).then((r) => {
+      if (r.ok) {
+        setLivros(r.dados.livros);
+        setF((x) => ({ ...x, livro: String(r.dados.livros[0]?.id ?? '') }));
+      }
+    });
+  }, [f.lista]);
+  const mudar = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  async function criar(e) {
+    e.preventDefault();
+    setMsg('');
+    const body = { nome: f.nome, descricao: f.descricao, privacidade: f.privacidade, tipo: f.tipo };
+    if (f.tipo === 'frequencia') {
+      body.inicio = dataParaIso(f.inicio);
+      body.fim = dataParaIso(f.fim);
+    } else {
+      body.livro = Number(f.livro);
+      body.dias = Number(f.dias);
+      body.lista = f.lista;
+    }
+    const r = await chamar('/clubes', { method: 'POST', body });
+    if (!r.ok) return setMsg(r.dados.erro || 'Não foi possível criar.');
+    aoCriar(r.dados.id);
+  }
+  return (
+    <form onSubmit={criar}>
+      <h3>Criar clube</h3>
+      <Campo rotulo="Nome" value={f.nome} onChange={mudar('nome')} />
+      <Campo rotulo="Descrição (opcional)" value={f.descricao} onChange={mudar('descricao')} />
+      <label>Tipo
+        <select style={estilo.campo} value={f.tipo} onChange={mudar('tipo')}>
+          <option value="frequencia">Frequência (dias de leitura)</option>
+          <option value="livros">Livros (todos leem o mesmo livro)</option>
+        </select>
+      </label>
+      <label>Privacidade
+        <select style={estilo.campo} value={f.privacidade} onChange={mudar('privacidade')}>
+          <option value="publico">Público</option>
+          <option value="privado">Privado</option>
+        </select>
+      </label>
+      {f.tipo === 'frequencia' ? (
+        <>
+          <Campo rotulo="Início (DD/MM/AAAA)" value={f.inicio} onChange={(e) => setF({ ...f, inicio: mascararData(e.target.value) })} inputMode="numeric" />
+          <Campo rotulo="Fim (DD/MM/AAAA)" value={f.fim} onChange={(e) => setF({ ...f, fim: mascararData(e.target.value) })} inputMode="numeric" />
+        </>
+      ) : (
+        <>
+          <label>Lista
+            <select style={estilo.campo} value={f.lista} onChange={mudar('lista')}>
+              <option value="protestante">Protestante (66 livros)</option>
+              <option value="catolica">Católica (73 livros)</option>
+            </select>
+          </label>
+          <label>Livro
+            <select style={estilo.campo} value={f.livro} onChange={mudar('livro')}>
+              {livros.map((l) => <option key={l.id} value={l.id}>{l.nome} ({l.capitulos})</option>)}
+            </select>
+          </label>
+          <Campo rotulo="Duração (dias)" value={f.dias} onChange={mudar('dias')} inputMode="numeric" />
+        </>
+      )}
+      {msg && <p style={estilo.erro}>{msg}</p>}
+      <button style={estilo.botao}>Criar clube</button>
+    </form>
+  );
+}
+
+function DetalheClube({ id, voltar }) {
+  const [d, setD] = React.useState(null);
+  const [pedidos, setPedidos] = React.useState([]);
+  const [msg, setMsg] = React.useState('');
+  const [alvo, setAlvo] = React.useState('');
+  const [codigo, setCodigo] = React.useState(null);
+  const carregar = React.useCallback(async () => {
+    const r = await chamar('/clubes/' + id);
+    if (!r.ok) return setD(false);
+    setD(r.dados);
+    if (r.dados.pendencias > 0) {
+      const p = await chamar(`/clubes/${id}/pedidos`);
+      if (p.ok) setPedidos(p.dados.pedidos);
+    } else setPedidos([]);
+  }, [id]);
+  React.useEffect(() => {
+    carregar();
+  }, [carregar]);
+  if (d === null) return null;
+  if (d === false) return <p>Clube não encontrado. <button onClick={voltar}>Voltar</button></p>;
+  const c = d.clube;
+  const gestor = d.meuPapel === 'admin' || d.meuPapel === 'coadmin';
+  const br = (iso) => iso.split('-').reverse().join('/');
+  async function acao(caminho, metodo = 'POST', body) {
+    setMsg('');
+    const r = await chamar(caminho, { method: metodo, body });
+    if (!r.ok) setMsg(r.dados.erro || 'Não foi possível concluir.');
+    else if (r.dados.mensagem) setMsg(r.dados.mensagem);
+    carregar();
+    return r;
+  }
+  return (
+    <section>
+      <button onClick={voltar}>← Clubes</button>
+      <h3>{c.nome} {c.privacidade === 'privado' ? '(privado)' : ''}</h3>
+      {c.descricao && <p>{c.descricao}</p>}
+      <p>
+        {c.tipo === 'frequencia' ? 'Frequência' : `Livro: ${c.livroNome} (${c.capitulos} cap.)`} · {br(c.inicio)} a {br(c.fim)} · {c.status === 'encerrado' ? 'Encerrado' : c.comecou ? 'Em andamento' : 'Ainda não começou'}
+      </p>
+      {!d.meuPapel && c.status === 'ativo' && (
+        d.pedidoPendente ? <p>Pedido enviado. Aguarde a aprovação.</p> : <button onClick={() => acao(`/clubes/${id}/solicitar`)}>Solicitar participação</button>
+      )}
+      <ol style={{ listStyle: 'none', padding: 0 }}>
+        {d.ranking.map((x) => (
+          <li key={x.username} style={{ fontWeight: x.eu ? 700 : 400 }}>
+            {x.posicao}º {x.nome} (@{x.username}): {x.valor}{c.tipo === 'frequencia' ? ' dia(s)' : ' cap.'}
+            {x.concluiuEm && <> · Concluiu em {br(x.concluiuEm)}</>}
+          </li>
+        ))}
+      </ol>
+      {msg && <p>{msg}</p>}
+      {d.meuPapel && c.status === 'ativo' && (
+        <p>
+          <button onClick={async () => { const r = await acao(`/clubes/${id}/codigos`); if (r.ok) setCodigo(r.dados); }}>Gerar código de convite</button>{' '}
+          <button onClick={() => confirm('Sair do clube?') && acao(`/clubes/${id}/sair`, 'DELETE').then(voltar)}>Sair do clube</button>
+        </p>
+      )}
+      {codigo && <p>Código (guarde, só aparece agora): <b>{codigo.codigo}</b><br />Link: {codigo.link}</p>}
+      {gestor && c.status === 'ativo' && (
+        <>
+          <Campo rotulo="Convidar por @usuário ou e-mail exato" value={alvo} onChange={(e) => setAlvo(e.target.value)} />
+          <button onClick={() => acao(`/clubes/${id}/convidar`, 'POST', { alvo })}>Enviar convite</button>
+        </>
+      )}
+      {pedidos.length > 0 && (
+        <div>
+          <h4>Pedidos de participação</h4>
+          {pedidos.map((p) => (
+            <p key={p.id}>
+              {p.nome} (@{p.username}) <button onClick={() => acao(`/clubes/${id}/pedidos/${p.id}/aceitar`)}>Aceitar</button>{' '}
+              <button onClick={() => acao(`/clubes/${id}/pedidos/${p.id}/recusar`)}>Recusar</button>
+            </p>
+          ))}
+        </div>
+      )}
+      {d.meuPapel === 'admin' && c.status === 'ativo' && (
+        <p>
+          <button onClick={() => acao(`/clubes/${id}/prorrogar`)}>Prorrogar +1 semana</button>{' '}
+          <button onClick={() => confirm('Excluir o clube para todos?') && acao(`/clubes/${id}`, 'DELETE').then(voltar)}>Excluir clube</button>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Clubes() {
+  const [meus, setMeus] = React.useState({ ativos: [], encerrados: [] });
+  const [descobrir, setDescobrir] = React.useState([]);
+  const [convites, setConvites] = React.useState([]);
+  const [aberto, setAberto] = React.useState(null);
+  const [criando, setCriando] = React.useState(false);
+  const [codigo, setCodigo] = React.useState(new URLSearchParams(location.search).get('clube') || '');
+  const [msg, setMsg] = React.useState('');
+  const usuario = React.useContext(UsuarioCtx);
+  const carregar = React.useCallback(async () => {
+    const [a, b, c] = await Promise.all([chamar('/clubes/meus'), chamar('/clubes/descobrir'), chamar('/clubes/convites-recebidos')]);
+    if (a.ok) setMeus(a.dados);
+    if (b.ok) setDescobrir(b.dados.clubes);
+    if (c.ok) setConvites(c.dados.convites);
+  }, []);
+  React.useEffect(() => {
+    carregar();
+  }, [carregar]);
+  if (aberto) return <DetalheClube id={aberto} voltar={() => { setAberto(null); carregar(); }} />;
+  async function entrar() {
+    const r = await chamar('/clubes/entrar', { method: 'POST', body: { codigo } });
+    if (r.ok) { setCodigo(''); setAberto(r.dados.id); } else setMsg(r.dados.erro || 'Código inválido.');
+  }
+  async function responder(id, aceitar) {
+    await chamar(`/clubes/convites-recebidos/${id}/${aceitar ? 'aceitar' : 'recusar'}`, { method: 'POST' });
+    carregar();
+  }
+  return (
+    <section>
+      <h2>Clubes</h2>
+      {convites.map((i) => (
+        <p key={i.id}>Convite para "{i.nome}" <button onClick={() => responder(i.id, true)}>Aceitar</button> <button onClick={() => responder(i.id, false)}>Recusar</button></p>
+      ))}
+      <h4>Meus clubes</h4>
+      {meus.ativos.length === 0 && <p>Você ainda não participa de nenhum clube.</p>}
+      <ul>{meus.ativos.map((c) => <li key={c.id}><button onClick={() => setAberto(c.id)}>{c.nome}</button> ({c.tipo === 'frequencia' ? 'frequência' : 'livro'})</li>)}</ul>
+      {meus.encerrados.length > 0 && (
+        <>
+          <h4>Histórico</h4>
+          <ul>{meus.encerrados.map((c) => <li key={c.id}><button onClick={() => setAberto(c.id)}>{c.nome}</button></li>)}</ul>
+        </>
+      )}
+      <h4>Entrar com código</h4>
+      <Campo rotulo="Código do convite" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+      <button onClick={entrar}>Entrar</button> {msg && <span style={estilo.erro}>{msg}</span>}
+      <h4>Clubes públicos</h4>
+      {descobrir.length === 0 && <p>Nenhum clube público no momento.</p>}
+      <ul>{descobrir.map((c) => <li key={c.id}><button onClick={() => setAberto(c.id)}>{c.nome}</button> ({c.membros} participante(s))</li>)}</ul>
+      {criando ? <CriarClube usuario={usuario} aoCriar={(id) => { setCriando(false); setAberto(id); }} /> : <button onClick={() => setCriando(true)}>Criar clube</button>}
     </section>
   );
 }
@@ -561,10 +774,11 @@ function App() {
         <>
           <p>Olá, <strong>{usuario.nome}</strong> (@{usuario.username}){usuario.papel === 'admin' ? ' · admin' : ''}.</p>
           <p><button style={estilo.botao} onClick={sair}>Sair</button></p>
-          <Sino />
+          <UsuarioCtx.Provider value={usuario}><Sino />
           <Leitura usuario={usuario} key={usuario.lista} />
           <Rankings />
           <ClubeAno />
+          <Clubes /></UsuarioCtx.Provider>
           <Perfil usuario={usuario} aoSalvar={carregar} />
           {usuario.papel === 'admin' && <EmailTeste />}
           <Convites />
