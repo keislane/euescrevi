@@ -73,10 +73,22 @@ const c1 = await pedir(`/clubes/${F}/convidar`, { metodo: 'POST', cookie: ana.co
 const c2 = await pedir(`/clubes/${F}/convidar`, { metodo: 'POST', cookie: ana.cookie, corpo: { alvo: '@fantasma' } });
 ok(c1); ok(c2);
 assert.deepEqual(c1.dados, c2.dados);
+assert.match(c1.dados.mensagem, /usuário/);
 const rec = await pedir('/clubes/convites-recebidos', { cookie: caio.cookie });
 assert.equal(rec.dados.convites.length, 1);
 ok(await pedir(`/clubes/convites-recebidos/${rec.dados.convites[0].id}/aceitar`, { metodo: 'POST', cookie: caio.cookie }));
 assert.equal((await pedir(`/clubes/${F}`, { cookie: caio.cookie })).dados.meuPapel, 'membro');
+// Pedido pendente + convite direto aceito: o pedido não fica pendurado
+{
+  const dani = await novaPessoa('dani');
+  ok(await pedir(`/clubes/${F}/solicitar`, { metodo: 'POST', cookie: dani.cookie }));
+  assert.equal((await pedir(`/clubes/${F}`, { cookie: ana.cookie })).dados.pendencias, 1);
+  ok(await pedir(`/clubes/${F}/convidar`, { metodo: 'POST', cookie: ana.cookie, corpo: { alvo: 'dani@exemplo.com' } }));
+  const ri = await pedir('/clubes/convites-recebidos', { cookie: dani.cookie });
+  ok(await pedir(`/clubes/convites-recebidos/${ri.dados.convites[0].id}/aceitar`, { metodo: 'POST', cookie: dani.cookie }));
+  assert.equal((await pedir(`/clubes/${F}`, { cookie: ana.cookie })).dados.pendencias, 0);
+  assert.equal((await pedir(`/clubes/${F}/pedidos`, { cookie: ana.cookie })).dados.pedidos.length, 0);
+}
 // Convite silenciado
 ok(await pedir('/eu', { metodo: 'PATCH', cookie: bia.cookie, corpo: { silenciarConvitesClube: true } }));
 
@@ -119,7 +131,7 @@ ok(cron);
 assert.equal(cron.dados.clubes, 1);
 const fim = await pedir(`/clubes/${F}`, { cookie: bia.cookie });
 assert.equal(fim.dados.clube.status, 'encerrado');
-assert.equal(fim.dados.ranking.length, 2); // Ana saiu antes do fim e não entra no resultado final
+assert.equal(fim.dados.ranking.length, 3); // Ana saiu antes do fim e não entra no resultado final (ficam Bia, Caio e Dani)
 ok(await pedir(`/clubes/${F}/prorrogar`, { metodo: 'POST', cookie: bia.cookie }), 409);
 const meus = await pedir('/clubes/meus', { cookie: bia.cookie });
 assert.equal(meus.dados.encerrados.length, 1);

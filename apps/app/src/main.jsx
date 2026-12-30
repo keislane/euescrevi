@@ -418,7 +418,15 @@ function Sino() {
         <ul>
           {dados.notificacoes.length === 0 && <li>Nada por aqui.</li>}
           {dados.notificacoes.map((n) => (
-            <li key={n.id} style={{ fontWeight: n.lida ? 400 : 700 }}>{n.titulo}{n.corpo ? `: ${n.corpo}` : ''}</li>
+            <li key={n.id} style={{ fontWeight: n.lida ? 400 : 700 }}>
+              {n.link ? (
+                <a href="#" onClick={(e) => { e.preventDefault(); setAberto(false); window.dispatchEvent(new CustomEvent('abrir-link', { detail: n.link })); }}>
+                  {n.titulo}{n.corpo ? `: ${n.corpo}` : ''}
+                </a>
+              ) : (
+                <>{n.titulo}{n.corpo ? `: ${n.corpo}` : ''}</>
+              )}
+            </li>
           ))}
         </ul>
       )}
@@ -645,7 +653,19 @@ function Clubes() {
   React.useEffect(() => {
     carregar();
   }, [carregar]);
-  if (aberto) return <DetalheClube id={aberto} voltar={() => { setAberto(null); carregar(); }} />;
+  React.useEffect(() => {
+    function ao(e) {
+      const m = String(e.detail).match(/^\/clubes\/(\d+)$/);
+      if (m) setAberto(Number(m[1]));
+      else if (String(e.detail).startsWith('/clubes')) setAberto(null);
+      else return;
+      carregar();
+      setTimeout(() => document.getElementById('secao-clubes')?.scrollIntoView({ behavior: 'smooth' }), 50);
+    }
+    window.addEventListener('abrir-link', ao);
+    return () => window.removeEventListener('abrir-link', ao);
+  }, [carregar]);
+  if (aberto) return <div id="secao-clubes"><DetalheClube id={aberto} voltar={() => { setAberto(null); carregar(); }} /></div>;
   async function entrar() {
     const r = await chamar('/clubes/entrar', { method: 'POST', body: { codigo } });
     if (r.ok) { setCodigo(''); setAberto(r.dados.id); } else setMsg(r.dados.erro || 'Código inválido.');
@@ -655,7 +675,7 @@ function Clubes() {
     carregar();
   }
   return (
-    <section>
+    <section id="secao-clubes">
       <h2>Clubes</h2>
       {convites.map((i) => (
         <p key={i.id}>Convite para "{i.nome}" <button onClick={() => responder(i.id, true)}>Aceitar</button> <button onClick={() => responder(i.id, false)}>Recusar</button></p>

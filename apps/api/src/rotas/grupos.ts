@@ -17,7 +17,7 @@ grupos.use('*', exigeLogin);
 
 const COTA_CODIGOS_POR_PESSOA = 10;
 const MAX_COADMINS = 2;
-const MSG_NEUTRA = 'Se a pessoa existir, o convite foi enviado.';
+const MSG_NEUTRA = 'Se o usuário existir, o convite foi enviado.';
 const naoEncontrado = { erro: 'Clube não encontrado.' };
 
 async function papelDe(clubId: number, userId: number): Promise<'admin' | 'coadmin' | 'membro' | null> {
@@ -26,6 +26,15 @@ async function papelDe(clubId: number, userId: number): Promise<'admin' | 'coadm
 }
 
 const ehGestor = (p: string | null) => p === 'admin' || p === 'coadmin';
+
+type Conexao = Pick<import('mysql2/promise').PoolConnection, 'query'>;
+
+/** Quando alguém entra no clube por qualquer caminho, pedidos e convites diretos pendentes dessa pessoa deixam de valer. */
+async function resolverPendencias(conn: Conexao, clubId: number, userId: number): Promise<void> {
+  await conn.query("UPDATE club_requests SET status = 'aceito' WHERE club_id = ? AND user_id = ? AND status = 'pendente'", [clubId, userId]);
+  await conn.query("UPDATE club_invites SET status = 'usado', used_by = ? WHERE club_id = ? AND invitee_id = ? AND kind = 'direto' AND status = 'pendente'", [userId, clubId, userId]);
+}
+
 
 // ---------- Criar ----------
 const criarSchema = z
@@ -138,7 +147,7 @@ grupos.post('/entrar', async (c) => {
     }
     await conn.query("INSERT INTO club_members (club_id, user_id, papel, joined_on) VALUES (?, ?, 'membro', ?)", [clube.id, u.id, hojeBrasilia()]);
     await conn.query("UPDATE club_invites SET status = 'usado', used_by = ? WHERE id = ?", [u.id, inv.id]);
-    await conn.query("UPDATE club_requests SET status = 'aceito' WHERE club_id = ? AND user_id = ? AND status = 'pendente'", [clube.id, u.id]);
+    await resolverPendencias(conn, clube.id, u.id);
     await conn.commit();
     return c.json({ id: clube.id, nome: clube.nome });
   } catch (e) {
@@ -178,6 +187,7 @@ async function responderConvite(userId: number, conviteId: number, aceitar: bool
     if (aceitar) {
       await conn.query("INSERT IGNORE INTO club_members (club_id, user_id, papel, joined_on) VALUES (?, ?, 'membro', ?)", [clube.id, userId, hojeBrasilia()]);
       await conn.query("UPDATE club_invites SET status = 'usado', used_by = ? WHERE id = ?", [userId, inv.id]);
+      await resolverPendencias(conn, clube.id, userId);
     } else {
       await conn.query("UPDATE club_invites SET status = 'recusado' WHERE id = ?", [inv.id]);
     }
@@ -224,7 +234,7 @@ grupos.get('/:id{[0-9]+}', async (c) => {
 
   let pendencias = 0;
   if (ehGestor(papel)) {
-    const [p] = await getPool().query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM club_requests WHERE club_id = ? AND status = 'pendente'", [clube.id]);
+    const [p] = await getPool().query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM club_requests q WHERE q.club_id = ? AND q.status = 'pendente' AND NOT EXISTS (SELECT 1 FROM club_members m WHERE m.club_id = q.club_id AND m.user_id = q.user_id)", [clube.id]);
     pendencias = Number(p[0]?.n ?? 0);
   }
   const [pedido] = papel
@@ -279,7 +289,9 @@ grupos.get('/:id{[0-9]+}/pedidos', async (c) => {
   if (!ehGestor(await papelDe(id, u.id))) return c.json({ erro: 'Sem permissão.' }, 403);
   const [r] = await getPool().query<RowDataPacket[]>(
     `SELECT u.id, u.username, u.display_name FROM club_requests q JOIN users u ON u.id = q.user_id AND u.status = 'ativo'
-      WHERE q.club_id = ? AND q.status = 'pendente' ORDER BY q.created_at`,
+      WHERE q.club_id = ? AND q.status = 'pendente'
+        AND NOT EXISTS (SELECT 1 FROM club_members m WHERE m.club_id = q.club_id AND m.user_id = q.user_id)
+      ORDER BY q.created_at`,
     [id],
   );
   return c.json({ pedidos: r.map((x) => ({ id: Number(x.id), nome: x.display_name, username: x.username })) });
@@ -293,6 +305,7 @@ async function decidirPedido(clubId: number, gestor: Usuario, userId: number, ac
   if (r.affectedRows === 0) return { status: 404, corpo: { erro: 'Pedido não encontrado.' } };
   if (aceitar) {
     await getPool().query("INSERT IGNORE INTO club_members (club_id, user_id, papel, joined_on) VALUES (?, ?, 'membro', ?)", [clubId, userId, hojeBrasilia()]);
+    await resolverPendencias(getPool(), clubId, userId);
     await notificar(userId, 'clube_aceito', `Você entrou no clube "${clube.nome}"`, '', `/clubes/${clubId}`);
   } else {
     await notificar(userId, 'clube_recusado', `Seu pedido para o clube "${clube.nome}" não foi aceito`, '', null);
@@ -490,6 +503,7 @@ grupos.post('/:id{[0-9]+}/adicionar-pessoa', async (c) => {
   const [p] = await getPool().query<RowDataPacket[]>("SELECT id FROM users WHERE username = ? AND status = 'ativo'", [corpo.data.username.replace(/^@/, '').toLowerCase()]);
   if (!p[0]) return c.json({ erro: 'Pessoa não encontrada.' }, 404);
   await getPool().query("INSERT IGNORE INTO club_members (club_id, user_id, papel, joined_on) VALUES (?, ?, 'membro', ?)", [clube.id, Number(p[0].id), hojeBrasilia()]);
+  await resolverPendencias(getPool(), clube.id, Number(p[0].id));
   await notificar(Number(p[0].id), 'clube_adicionado', `Você foi adicionado ao clube "${clube.nome}"`, '', `/clubes/${clube.id}`);
   await getPool().query('INSERT INTO audit_log (actor_id, action, target_type, target_id) VALUES (?, ?, ?, ?)', [u.id, 'clube_adicionar_pessoa', 'club', String(clube.id)]);
   return c.json({ ok: true });

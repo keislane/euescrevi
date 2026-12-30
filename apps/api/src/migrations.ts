@@ -312,4 +312,12 @@ export const MIGRACOES: Migracao[] = [
       'ALTER TABLE users ADD COLUMN silenciar_convites_clube TINYINT(1) NOT NULL DEFAULT 0',
     ],
   },
+  {
+    id: '008_limpar_pedidos_de_membros',
+    statements: [
+      // Pedidos pendentes de quem já entrou no clube por outro caminho deixam de valer.
+      "UPDATE club_requests q JOIN club_members m ON m.club_id = q.club_id AND m.user_id = q.user_id SET q.status = 'aceito' WHERE q.status = 'pendente'",
+      "UPDATE club_invites i JOIN club_members m ON m.club_id = i.club_id AND m.user_id = i.invitee_id SET i.status = 'usado', i.used_by = i.invitee_id WHERE i.kind = 'direto' AND i.status = 'pendente'",
+    ],
+  },
 ];
