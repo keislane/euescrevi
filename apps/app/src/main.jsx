@@ -908,6 +908,12 @@ function PainelMissoes() {
     await chamar(`/admin/missoes/${m.id}`, { method: 'PUT', body: { categoria: m.categoria, texto: m.texto, ativa: !m.ativa } });
     carregar();
   }
+  async function editar(m) {
+    const novo = window.prompt('Editar proposta:', m.texto);
+    if (novo === null || novo.trim() === m.texto) return;
+    const r = await chamar(`/admin/missoes/${m.id}`, { method: 'PUT', body: { categoria: m.categoria, texto: novo, ativa: m.ativa } });
+    if (r.ok) { setMsg(''); carregar(); } else setMsg(r.dados.erro || 'Erro.');
+  }
   return (
     <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
       <h2>Biblioteca de missões (admin)</h2>
@@ -916,7 +922,7 @@ function PainelMissoes() {
       </select>
       <input style={estilo.campo} value={texto} maxLength={300} onChange={(e) => setTexto(e.target.value)} placeholder="Nova proposta" />
       <button onClick={criar}>Adicionar</button> {msg && <span style={estilo.erro}>{msg}</span>}
-      <ul>{lista.map((m) => <li key={m.id} style={{ opacity: m.ativa ? 1 : 0.4 }}>[{m.categoria}] {m.texto} <button onClick={() => alternar(m)}>{m.ativa ? 'Esconder' : 'Reativar'}</button></li>)}</ul>
+      <ul>{lista.map((m) => <li key={m.id} style={{ opacity: m.ativa ? 1 : 0.4 }}>[{m.categoria}] {m.texto} <button onClick={() => editar(m)}>Editar</button> <button onClick={() => alternar(m)}>{m.ativa ? 'Esconder' : 'Reativar'}</button></li>)}</ul>
     </section>
   );
 }
