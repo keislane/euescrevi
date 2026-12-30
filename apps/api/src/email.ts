@@ -24,6 +24,13 @@ function escapar(t: string): string {
   return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/** Escapa o texto e transforma endereços https:// em links clicáveis. */
+export function textoParaHtml(texto: string): string {
+  return escapar(texto)
+    .replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`)
+    .replace(/\n/g, '<br>');
+}
+
 /** Envia um e-mail simples. Devolve false (sem derrubar nada) se falhar. */
 export async function enviarEmail(para: string, assunto: string, texto: string): Promise<boolean> {
   if (!emailConfigurado) {
@@ -36,7 +43,7 @@ export async function enviarEmail(para: string, assunto: string, texto: string):
       to: para,
       subject: assunto,
       text: texto,
-      html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5">${escapar(texto).replace(/\n/g, '<br>')}</div>`,
+      html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5">${textoParaHtml(texto)}</div>`,
     });
     return true;
   } catch (e) {

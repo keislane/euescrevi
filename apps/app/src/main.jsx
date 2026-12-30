@@ -189,7 +189,7 @@ function Perfil({ usuario, aoSalvar }) {
       </label>
       {lista === 'catolica' && (
         <p>
-          Aviso: a divisão em capítulos de Joel, Malaquias, Ester e Daniel varia entre as edições da Bíblia. Usamos a CNBB como referência e esses livros têm peso menor no percentual. Se a sua edição for diferente, conclua o livro mesmo assim.
+          Aviso: a divisão em capítulos de Joel, Malaquias, Ester e Daniel varia entre as edições da Bíblia. Usamos a CNBB como referência. Mais detalhes no FAQ.
         </p>
       )}
       {msg && <p>{msg}</p>}

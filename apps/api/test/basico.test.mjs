@@ -38,3 +38,11 @@ test('hash e comparação de códigos', () => {
   assert.equal(iguaisSemVazar('a', 'b'), false);
   assert.notEqual(tokenAleatorio(), tokenAleatorio());
 });
+
+import { textoParaHtml } from '../dist/email.js';
+
+test('e-mail: link vira clicável e HTML é escapado', () => {
+  const h = textoParaHtml('Abra https://app.euescrevi.com/?redefinir=abc123 agora <b>');
+  assert.match(h, /<a href="https:\/\/app\.euescrevi\.com\/\?redefinir=abc123">/);
+  assert.match(h, /&lt;b&gt;/);
+});
