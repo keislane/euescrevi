@@ -106,6 +106,24 @@ export function lerTmdb(json: any): Obra[] {
   return r;
 }
 
+export function lerDeezer(json: any): Obra[] {
+  const lista: any[] = Array.isArray(json?.data) ? json.data : [];
+  const r: Obra[] = [];
+  for (const d of lista) {
+    const titulo = limpar(d?.title_short ?? d?.title, 250);
+    const id = d?.id != null ? limpar(String(d.id), 60) : null;
+    if (!titulo || !id) continue;
+    r.push({ categoria: 'musicas', fonte: 'deezer', fonteId: id, titulo, autor: limpar(d?.artist?.name, 250), ano: null });
+  }
+  const vistos = new Set<string>();
+  return r.filter((o) => {
+    const k = chaveObra(o.titulo, o.autor);
+    if (vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
+}
+
 export function lerMusicBrainz(json: any): Obra[] {
   const rec: any[] = Array.isArray(json?.recordings) ? json.recordings : [];
   const r: Obra[] = [];

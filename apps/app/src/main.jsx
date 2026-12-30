@@ -1074,7 +1074,7 @@ function Descobrir() {
         </div>
       )}
       <p style={{ fontSize: 12, color: '#777' }}>
-        Dados de livros: Open Library. Músicas: MusicBrainz. Filmes e séries: este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
+        Dados de livros: Open Library. Músicas: Deezer e MusicBrainz. Filmes e séries: este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
       </p>
     </section>
   );

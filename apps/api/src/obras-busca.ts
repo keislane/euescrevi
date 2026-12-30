@@ -1,5 +1,5 @@
 import { cfg } from './config.js';
-import { consultaMusica, lerMusicBrainz, lerOpenLibrary, lerTmdb, precisaTraduzir, tituloBrasileiro, type CategoriaObra, type Obra } from './obras-puro.js';
+import { consultaMusica, lerDeezer, lerMusicBrainz, lerOpenLibrary, lerTmdb, precisaTraduzir, tituloBrasileiro, type CategoriaObra, type Obra } from './obras-puro.js';
 
 const UA = 'EuEscrevi/1.0 (https://euescrevi.com)';
 const cache = new Map<string, { ate: number; dados: Obra[] }>();
@@ -62,11 +62,23 @@ export async function buscarObras(categoria: CategoriaObra, q: string): Promise<
     }
     dados = lerTmdb(bruto).slice(0, 10);
   } else {
-    const u = new URL('https://musicbrainz.org/ws/2/recording');
-    u.searchParams.set('query', consultaMusica(termo) || termo);
-    u.searchParams.set('fmt', 'json');
-    u.searchParams.set('limit', '30');
-    dados = lerMusicBrainz(await naFilaMusic(() => buscarJson(u.toString()))).slice(0, 10);
+    // Músicas: Deezer primeiro (catálogo grande, inclui música brasileira e gospel); MusicBrainz como reserva.
+    dados = [];
+    try {
+      const d = new URL('https://api.deezer.com/search/track');
+      d.searchParams.set('q', termo);
+      d.searchParams.set('limit', '25');
+      dados = lerDeezer(await buscarJson(d.toString())).slice(0, 10);
+    } catch {
+      /* usa o MusicBrainz */
+    }
+    if (dados.length === 0) {
+      const u = new URL('https://musicbrainz.org/ws/2/recording');
+      u.searchParams.set('query', consultaMusica(termo) || termo);
+      u.searchParams.set('fmt', 'json');
+      u.searchParams.set('limit', '30');
+      dados = lerMusicBrainz(await naFilaMusic(() => buscarJson(u.toString()))).slice(0, 10);
+    }
   }
   if (cache.size > 500) cache.clear();
   cache.set(k, { ate: Date.now() + 10 * 60_000, dados });

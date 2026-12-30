@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assinarObra, chaveObra, lerMusicBrainz, lerOpenLibrary, lerReferencia, lerTmdb, consultaMusica, chaveDe, precisaTraduzir, tituloBrasileiro } from '../dist/obras-puro.js';
+import { assinarObra, chaveObra, lerMusicBrainz, lerOpenLibrary, lerReferencia, lerTmdb, consultaMusica, chaveDe, lerDeezer, precisaTraduzir, tituloBrasileiro } from '../dist/obras-puro.js';
 
 test('chave ignora acentos, maiúsculas e pontuação', () => {
   assert.equal(chaveObra('Dom Casmurro!', 'Machado de Assis'), chaveObra('dom  casmurro', 'machado de ássis'));
@@ -70,4 +70,13 @@ test('filmes: refilmagens com o mesmo nome não colidem (título + ano)', () => 
   const f = (ano) => ({ categoria: 'filmes', titulo: 'Ben-Hur', autor: null, ano });
   assert.notEqual(chaveDe(f(1959)), chaveDe(f(2016)));
   assert.equal(lerTmdb({ results: [{ id: 1, media_type: 'movie', title: 'X', release_date: '2001-01-01' }] })[0].autor, null);
+});
+
+test('Deezer: título e cantor/banda, sem repetidas', () => {
+  const r = lerDeezer({ data: [
+    { id: 1, title: 'Aleluia', title_short: 'Aleluia', artist: { name: 'Banda X' } },
+    { id: 2, title: 'Aleluia (Ao Vivo)', title_short: 'Aleluia', artist: { name: 'Banda X' } },
+    { id: 3, title: 'Aleluia', artist: { name: 'Outra' } },
+  ] });
+  assert.deepEqual(r.map((o) => [o.fonte, o.titulo, o.autor]), [['deezer', 'Aleluia', 'Banda X'], ['deezer', 'Aleluia', 'Outra']]);
 });
