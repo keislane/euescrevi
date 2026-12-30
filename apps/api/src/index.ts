@@ -5,6 +5,7 @@ import { cfg } from './config.js';
 import { bancoConfigurado, estadoBanco, iniciarBanco } from './db.js';
 import { log } from './log.js';
 import { biblia } from './biblia.js';
+import { adminBlog } from './rotas/admin-blog.js';
 import { auth } from './rotas/auth.js';
 import { clubes } from './rotas/clubes.js';
 import { grupos } from './rotas/grupos.js';
@@ -62,6 +63,8 @@ app.use('/notificacoes/*', async (c, next) => (bancoConfigurado && estadoBanco.c
 app.route('/notificacoes', notificacoes);
 app.use('/push/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
 app.route('/push', push);
+app.use('/admin/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
+app.route('/admin/blog', adminBlog);
 app.use('/interno/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
 app.route('/interno', interno);
 app.route('/auth', auth);

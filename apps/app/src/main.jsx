@@ -805,6 +805,111 @@ function Avisos({ usuario }) {
   );
 }
 
+function PainelBlog() {
+  const [aberto, setAberto] = React.useState(false);
+  const [artigos, setArtigos] = React.useState([]);
+  const [cats, setCats] = React.useState([]);
+  const [status, setStatus] = React.useState(null);
+  const [ed, setEd] = React.useState(null); // artigo em edição
+  const [previa, setPrevia] = React.useState('');
+  const [msg, setMsg] = React.useState('');
+  const [novaCat, setNovaCat] = React.useState('');
+
+  const carregar = React.useCallback(async () => {
+    const [a, c, s] = await Promise.all([chamar('/admin/blog/artigos'), chamar('/admin/blog/categorias'), chamar('/admin/blog/status')]);
+    if (a.ok) setArtigos(a.dados.artigos);
+    if (c.ok) setCats(c.dados.categorias);
+    if (s.ok) setStatus(s.dados);
+  }, []);
+  React.useEffect(() => {
+    if (aberto) carregar();
+  }, [aberto, carregar]);
+
+  if (!aberto) return <p><button onClick={() => setAberto(true)}>Abrir painel do blog (admin)</button></p>;
+
+  async function abrirArtigo(id) {
+    if (!id) return setEd({ titulo: '', resumo: '', corpo: '', categoriaId: null });
+    const r = await chamar('/admin/blog/artigos/' + id);
+    if (r.ok) setEd(r.dados.artigo);
+    setPrevia('');
+  }
+  async function salvar() {
+    setMsg('');
+    const body = { titulo: ed.titulo, resumo: ed.resumo || '', corpo: ed.corpo, categoriaId: ed.categoriaId ? Number(ed.categoriaId) : null };
+    const r = ed.id ? await chamar('/admin/blog/artigos/' + ed.id, { method: 'PUT', body }) : await chamar('/admin/blog/artigos', { method: 'POST', body });
+    if (!r.ok) return setMsg(r.dados.erro || 'Não foi possível salvar.');
+    setMsg('Salvo.');
+    if (!ed.id) setEd({ ...ed, id: r.dados.id, status: 'rascunho' });
+    carregar();
+  }
+  async function acao(caminho, metodo = 'POST') {
+    const r = await chamar(caminho, { method: metodo });
+    setMsg(r.ok ? 'Pronto.' : r.dados.erro || 'Não foi possível concluir.');
+    carregar();
+    return r;
+  }
+  async function verPrevia() {
+    const r = await chamar('/admin/blog/previa', { method: 'POST', body: { corpo: ed.corpo } });
+    if (r.ok) setPrevia(r.dados.html);
+  }
+  async function criarCategoria() {
+    if (!novaCat.trim()) return;
+    await chamar('/admin/blog/categorias', { method: 'POST', body: { nome: novaCat } });
+    setNovaCat('');
+    carregar();
+  }
+
+  return (
+    <section>
+      <h2>Painel do blog</h2>
+      {status && (
+        <p>
+          Site: <b>{status.rotulo}</b>
+          {!status.configurado && ' (publicação ainda não configurada)'}
+          {status.erro && <> · {status.erro} <button onClick={() => acao('/admin/blog/tentar-de-novo')}>Tentar de novo</button></>}{' '}
+          <button onClick={() => acao('/admin/blog/enviar-agora')}>Atualizar o site agora</button>
+        </p>
+      )}
+      {ed ? (
+        <div>
+          <Campo rotulo="Título" value={ed.titulo} onChange={(e) => setEd({ ...ed, titulo: e.target.value })} />
+          <Campo rotulo="Resumo (opcional, aparece nas listas e no Google)" value={ed.resumo} onChange={(e) => setEd({ ...ed, resumo: e.target.value })} />
+          <label>Categoria
+            <select style={estilo.campo} value={ed.categoriaId ?? ''} onChange={(e) => setEd({ ...ed, categoriaId: e.target.value || null })}>
+              <option value="">Sem categoria</option>
+              {cats.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </select>
+          </label>
+          <label>Texto (Markdown: ## subtítulo, **negrito**, [link](https://…))
+            <textarea style={{ ...estilo.campo, height: 260, fontFamily: 'Georgia, serif' }} value={ed.corpo} onChange={(e) => setEd({ ...ed, corpo: e.target.value })} />
+          </label>
+          <button style={estilo.botao} onClick={salvar}>Salvar</button>{' '}
+          <button onClick={verPrevia}>Prévia</button>{' '}
+          {ed.id && ed.status !== 'publicado' && <button onClick={async () => { await salvar(); await acao(`/admin/blog/artigos/${ed.id}/publicar`); setEd({ ...ed, status: 'publicado' }); }}>Publicar</button>}
+          {ed.id && ed.status === 'publicado' && <button onClick={async () => { await acao(`/admin/blog/artigos/${ed.id}/despublicar`); setEd({ ...ed, status: 'rascunho' }); }}>Despublicar</button>}{' '}
+          {ed.id && <button onClick={async () => { if (confirm('Apagar este artigo?')) { await acao(`/admin/blog/artigos/${ed.id}`, 'DELETE'); setEd(null); } }}>Apagar</button>}{' '}
+          <button onClick={() => { setEd(null); setPrevia(''); }}>Fechar</button>
+          {msg && <p>{msg}</p>}
+          {previa && <div style={{ borderTop: '1px solid #ddd', fontFamily: 'Georgia, serif' }} dangerouslySetInnerHTML={{ __html: previa }} />}
+        </div>
+      ) : (
+        <>
+          <button onClick={() => abrirArtigo(null)}>Novo artigo</button>
+          <ul>
+            {artigos.map((a) => (
+              <li key={a.id}><button onClick={() => abrirArtigo(a.id)}>{a.titulo}</button> · {a.status === 'publicado' ? 'publicado' : 'rascunho'}{a.categoria ? ` · ${a.categoria}` : ''}</li>
+            ))}
+          </ul>
+          <Campo rotulo="Nova categoria" value={novaCat} onChange={(e) => setNovaCat(e.target.value)} />
+          <button onClick={criarCategoria}>Criar categoria</button>
+          <p>{cats.map((c) => `${c.nome} (${c.artigos})`).join(' · ')}</p>
+        </>
+      )}
+      {msg && !ed && <p>{msg}</p>}
+    </section>
+  );
+}
+
 function Convites() {
   const [dados, setDados] = React.useState(null);
   const [novo, setNovo] = React.useState(null);
@@ -907,6 +1012,7 @@ function App() {
           <Avisos usuario={usuario} />
           <Perfil usuario={usuario} aoSalvar={carregar} />
           {usuario.papel === 'admin' && <EmailTeste />}
+          {usuario.papel === 'admin' && <PainelBlog />}
           <Convites />
         </>
       )}

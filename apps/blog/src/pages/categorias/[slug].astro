@@ -1,0 +1,16 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cartao from '../../components/Cartao.astro';
+import { artigos, categorias, type Categoria } from '../../lib/blog';
+
+export function getStaticPaths() {
+  return categorias.map((categoria) => ({ params: { slug: categoria.slug }, props: { categoria } }));
+}
+const { categoria } = Astro.props as { categoria: Categoria };
+const lista = artigos.filter((a) => a.categoria === categoria.slug);
+---
+<Base titulo={categoria.nome} descricao={categoria.descricao || `Artigos sobre ${categoria.nome}.`}>
+  <h1>{categoria.nome}</h1>
+  {categoria.descricao && <p class="meta">{categoria.descricao}</p>}
+  {lista.length === 0 ? <p>Nenhum artigo nesta categoria ainda.</p> : lista.map((a) => <Cartao artigo={a} />)}
+</Base>

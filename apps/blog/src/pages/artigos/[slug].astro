@@ -1,0 +1,20 @@
+---
+import Base from '../../layouts/Base.astro';
+import { artigos, categoriaDe, dataBr, type Artigo } from '../../lib/blog';
+
+export function getStaticPaths() {
+  return artigos.map((artigo) => ({ params: { slug: artigo.slug }, props: { artigo } }));
+}
+const { artigo } = Astro.props as { artigo: Artigo };
+const cat = categoriaDe(artigo.categoria);
+---
+<Base titulo={artigo.titulo} descricao={artigo.resumo} tipo="article" publicadoEm={artigo.publicadoEm} atualizadoEm={artigo.atualizadoEm}>
+  <article class="artigo">
+    <div class="meta">
+      {cat && <a href={`/categorias/${cat.slug}/`}>{cat.nome}</a>}{cat && ' · '}{dataBr(artigo.publicadoEm)} · {artigo.minutos} min de leitura
+    </div>
+    <h1>{artigo.titulo}</h1>
+    <div class="texto" set:html={artigo.html} />
+  </article>
+  <p><a href="/artigos/">← Todos os artigos</a></p>
+</Base>

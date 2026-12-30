@@ -1,0 +1,27 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base titulo="Buscar" descricao="Busque nos artigos do Eu escrevi.">
+  <h1>Buscar</h1>
+  <input id="q" type="search" placeholder="Digite uma palavra" autocomplete="off" />
+  <div id="resultado" style="margin-top:16px"></div>
+  <script is:inline>
+    (function () {
+      var indice = null;
+      var q = document.getElementById('q');
+      var out = document.getElementById('resultado');
+      function norm(t) { return (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+      function esc(t) { return t.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+      function mostrar() {
+        var termo = norm(q.value.trim());
+        if (!indice || termo.length < 2) { out.innerHTML = ''; return; }
+        var achados = indice.filter(function (a) { return norm(a.titulo + ' ' + a.resumo + ' ' + a.texto).indexOf(termo) !== -1; });
+        out.innerHTML = achados.length
+          ? achados.map(function (a) { return '<article class="cartao"><h2><a href="/artigos/' + a.slug + '/">' + esc(a.titulo) + '</a></h2><p>' + esc(a.resumo) + '</p></article>'; }).join('')
+          : '<p>Nada encontrado.</p>';
+      }
+      fetch('/busca.json').then(function (r) { return r.json(); }).then(function (d) { indice = d; mostrar(); });
+      q.addEventListener('input', mostrar);
+    })();
+  </script>
+</Base>

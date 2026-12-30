@@ -1,0 +1,12 @@
+---
+import { categoriaDe, dataBr, type Artigo } from '../lib/blog';
+const { artigo } = Astro.props as { artigo: Artigo };
+const cat = categoriaDe(artigo.categoria);
+---
+<article class="cartao">
+  <div class="meta">
+    {cat && <a href={`/categorias/${cat.slug}/`}>{cat.nome}</a>}{cat && ' · '}{dataBr(artigo.publicadoEm)} · {artigo.minutos} min de leitura
+  </div>
+  <h2><a href={`/artigos/${artigo.slug}/`}>{artigo.titulo}</a></h2>
+  <p>{artigo.resumo}</p>
+</article>

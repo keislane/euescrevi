@@ -356,4 +356,45 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '010_blog',
+    statements: [
+      `CREATE TABLE IF NOT EXISTS blog_categories (
+         id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         slug VARCHAR(80) NOT NULL,
+         nome VARCHAR(60) NOT NULL,
+         descricao VARCHAR(300) NOT NULL DEFAULT '',
+         UNIQUE KEY uq_blogcat_slug (slug)
+       ) ${TABELA}`,
+
+      `CREATE TABLE IF NOT EXISTS blog_articles (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         slug VARCHAR(90) NOT NULL,
+         titulo VARCHAR(160) NOT NULL,
+         resumo VARCHAR(300) NOT NULL DEFAULT '',
+         corpo_md MEDIUMTEXT NOT NULL,
+         categoria_id INT UNSIGNED NULL,
+         status ENUM('rascunho','publicado') NOT NULL DEFAULT 'rascunho',
+         published_at DATETIME(3) NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+         author_id BIGINT UNSIGNED NULL,
+         UNIQUE KEY uq_blogart_slug (slug),
+         KEY ix_blogart_status (status, published_at),
+         CONSTRAINT fk_blogart_cat FOREIGN KEY (categoria_id) REFERENCES blog_categories (id) ON DELETE SET NULL
+       ) ${TABELA}`,
+
+      // Fila de atualizações do site. Várias publicações seguidas viram uma só linha 'pendente'.
+      `CREATE TABLE IF NOT EXISTS blog_publishes (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         status ENUM('pendente','enviando','enviado','erro') NOT NULL DEFAULT 'pendente',
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         concluido_em DATETIME(3) NULL,
+         commit_sha VARCHAR(64) NULL,
+         mudou TINYINT(1) NULL,
+         erro VARCHAR(500) NULL,
+         KEY ix_blogpub_status (status, id)
+       ) ${TABELA}`,
+    ],
+  },
 ];

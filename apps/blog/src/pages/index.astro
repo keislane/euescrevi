@@ -1,17 +1,15 @@
 ---
-const agora = new Date().toISOString();
+import Base from '../layouts/Base.astro';
+import Cartao from '../components/Cartao.astro';
+import { artigos, categorias } from '../lib/blog';
+const recentes = artigos.slice(0, 10);
 ---
-<html lang="pt-BR">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Eu escrevi</title>
-    <meta name="description" content="Blog do Eu escrevi (olá mundo)." />
-  </head>
-  <body style="font-family: system-ui, sans-serif; padding: 24px">
-    <h1>Eu escrevi</h1>
-    <p>Blog (olá mundo).</p>
-    <p>Gerado em {agora}</p>
-    <p>Teste de deploy automático: 2 (repositório privado)</p>
-  </body>
-</html>
+<Base>
+  <h1>Eu escrevi</h1>
+  <p class="meta">Leitura bíblica, constância e comunidade.</p>
+  {categorias.length > 0 && (
+    <p>{categorias.map((c) => <a href={`/categorias/${c.slug}/`} style="margin-right:12px">{c.nome}</a>)}</p>
+  )}
+  {recentes.length === 0 ? <p>Os primeiros artigos chegam em breve.</p> : recentes.map((a) => <Cartao artigo={a} />)}
+  {artigos.length > 10 && <p><a href="/artigos/">Ver todos os artigos</a></p>}
+</Base>
