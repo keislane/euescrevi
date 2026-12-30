@@ -390,6 +390,83 @@ function Rankings() {
   );
 }
 
+function Sino() {
+  const [dados, setDados] = React.useState(null);
+  const [aberto, setAberto] = React.useState(false);
+  const carregar = React.useCallback(async () => {
+    const r = await chamar('/notificacoes');
+    if (r.ok) setDados(r.dados);
+  }, []);
+  React.useEffect(() => {
+    carregar();
+  }, [carregar]);
+  async function abrir() {
+    const novo = !aberto;
+    setAberto(novo);
+    if (novo && dados?.naoLidas > 0) {
+      await chamar('/notificacoes/lidas', { method: 'POST', body: {} });
+      setTimeout(carregar, 1500);
+    }
+  }
+  if (!dados) return null;
+  return (
+    <section>
+      <button onClick={abrir}>Sino {dados.naoLidas > 0 ? `(${dados.naoLidas} nova(s))` : ''}</button>
+      {aberto && (
+        <ul>
+          {dados.notificacoes.length === 0 && <li>Nada por aqui.</li>}
+          {dados.notificacoes.map((n) => (
+            <li key={n.id} style={{ fontWeight: n.lida ? 400 : 700 }}>{n.titulo}{n.corpo ? `: ${n.corpo}` : ''}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ClubeAno() {
+  const [d, setD] = React.useState(null);
+  const carregar = React.useCallback(async () => {
+    const r = await chamar('/clubes/biblia-em-1-ano');
+    if (r.ok) setD(r.dados);
+  }, []);
+  React.useEffect(() => {
+    carregar();
+  }, [carregar]);
+  async function alternar() {
+    await chamar('/clubes/biblia-em-1-ano/participar', { method: d.participando ? 'DELETE' : 'POST' });
+    carregar();
+  }
+  if (!d) return null;
+  return (
+    <section>
+      <h2>A Bíblia em 1 ano ({d.ano})</h2>
+      <p>Clube oficial. Só contam capítulos lidos em {d.ano}. Sem metas diárias: é só acompanhamento.</p>
+      <button onClick={alternar}>{d.participando ? 'Sair do clube' : 'Participar'}</button>
+      {d.participando && d.meu && (
+        <>
+          <div style={{ background: '#eee', height: 14, borderRadius: 7, margin: '12px 0 4px' }}>
+            <div style={{ background: '#6a8', height: 14, borderRadius: 7, width: `${d.meu.percentual}%` }} />
+          </div>
+          <p>
+            {d.meu.percentual}% · {d.meu.lidos} de {d.meu.total} capítulos (trilha de {d.meu.trilha} livros)
+            {d.meu.concluiuEm && <> · Concluiu em {d.meu.concluiuEm.split('-').reverse().join('/')}</>}
+          </p>
+        </>
+      )}
+      <ol style={{ listStyle: 'none', padding: 0 }}>
+        {d.ranking.map((x) => (
+          <li key={x.username} style={{ fontWeight: x.eu ? 700 : 400 }}>
+            {x.posicao}º {x.nome} (@{x.username}, {x.trilha}) {x.percentual}%
+            {x.concluiuEm && <> · Concluiu em {x.concluiuEm.split('-').reverse().join('/')}</>}
+          </li>
+        ))}
+      </ol>
+      {d.ranking.length === 0 && <p>Ninguém registrou capítulos ainda.</p>}
+    </section>
+  );
+}
+
 function Convites() {
   const [dados, setDados] = React.useState(null);
   const [novo, setNovo] = React.useState(null);
@@ -484,8 +561,10 @@ function App() {
         <>
           <p>Olá, <strong>{usuario.nome}</strong> (@{usuario.username}){usuario.papel === 'admin' ? ' · admin' : ''}.</p>
           <p><button style={estilo.botao} onClick={sair}>Sair</button></p>
+          <Sino />
           <Leitura usuario={usuario} key={usuario.lista} />
           <Rankings />
+          <ClubeAno />
           <Perfil usuario={usuario} aoSalvar={carregar} />
           {usuario.papel === 'admin' && <EmailTeste />}
           <Convites />

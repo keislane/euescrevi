@@ -205,4 +205,31 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '006_notificacoes_e_clube_oficial',
+    statements: [
+      // Sino do app. read_at NULL = não lida.
+      `CREATE TABLE IF NOT EXISTS notifications (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         user_id BIGINT UNSIGNED NOT NULL,
+         tipo VARCHAR(40) NOT NULL,
+         titulo VARCHAR(120) NOT NULL,
+         corpo VARCHAR(500) NOT NULL DEFAULT '',
+         link VARCHAR(200) NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         read_at DATETIME(3) NULL,
+         KEY ix_notif_user (user_id, read_at, id),
+         CONSTRAINT fk_notif_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // Participantes do clube oficial "A Bíblia em 1 ano" (uma linha por pessoa e ano).
+      `CREATE TABLE IF NOT EXISTS year_club_members (
+         ano SMALLINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         joined_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         PRIMARY KEY (ano, user_id),
+         CONSTRAINT fk_ycm_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+    ],
+  },
 ];

@@ -12,6 +12,7 @@ export const cfg = {
   conviteDias: 14,
   cotaConvites: 3,
   versaoTermos: 'rascunho-2026-12',
+  anoClubeOficial: Number(process.env.CLUBE_OFICIAL_ANO) || 2027,
   cronKey: process.env.CRON_KEY ?? '',
   codigoFundador: process.env.FOUNDER_CODE ?? '',
 };

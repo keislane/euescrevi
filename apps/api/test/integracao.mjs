@@ -75,4 +75,26 @@ const cron = await pedir('/interno/cron', { metodo: 'POST', cabecalhos: { 'x-cro
 assert.equal(cron.status, 200, JSON.stringify(cron.dados));
 assert.equal((await pedir('/interno/recalcular', { metodo: 'POST', cabecalhos: { 'x-cron-key': CRON } })).status, 200);
 
+// Clube oficial (rodar a API com CLUBE_OFICIAL_ANO = ano atual)
+const anoAtual = Number(hoje.slice(0, 4));
+let clube = await pedir('/clubes/biblia-em-1-ano', { cookie: ck });
+assert.equal(clube.status, 200, JSON.stringify(clube.dados));
+assert.equal(clube.dados.participando, false);
+assert.equal((await pedir('/clubes/biblia-em-1-ano/participar', { metodo: 'POST', cookie: ck })).status, 200);
+await pedir('/leituras', { metodo: 'POST', cookie: ck, corpo: { livro: 31, capitulos: [1] } });
+clube = await pedir('/clubes/biblia-em-1-ano', { cookie: ck });
+assert.equal(clube.dados.ano, anoAtual);
+assert.equal(clube.dados.participando, true);
+assert.equal(clube.dados.ranking.length, 1);
+assert.equal(clube.dados.ranking[0].posicao, 1);
+assert.equal(clube.dados.ranking[0].trilha, 66);
+assert.ok(clube.dados.meu.percentual > 0);
+assert.equal((await pedir('/clubes/biblia-em-1-ano/participar', { metodo: 'DELETE', cookie: ck })).status, 200);
+assert.equal((await pedir('/clubes/biblia-em-1-ano', { cookie: ck })).dados.ranking.length, 0);
+
+// Notificações
+const n0 = await pedir('/notificacoes', { cookie: ck });
+assert.equal(n0.status, 200, JSON.stringify(n0.dados));
+assert.equal((await pedir('/notificacoes/lidas', { metodo: 'POST', cookie: ck, corpo: {} })).status, 200);
+
 console.log('Integração OK');
