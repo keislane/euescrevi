@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2';
 import { cfg } from '../config.js';
 import { getPool } from '../db.js';
-import { COLECOES, CATEGORIAS_OBRA, chaveObra, lerReferencia, type CategoriaObra } from '../obras-puro.js';
+import { COLECOES, CATEGORIAS_OBRA, chaveDe, lerReferencia, type CategoriaObra } from '../obras-puro.js';
 import { exigeLogin, type Usuario } from '../sessao.js';
 
 export const estante = new Hono<{ Variables: { usuario: Usuario } }>();
@@ -44,7 +44,7 @@ estante.post('/', async (c) => {
   await getPool().query(
     `INSERT INTO shelf_items (user_id, categoria, colecao, fonte, fonte_id, chave, titulo, autor, ano) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE colecao = VALUES(colecao)`,
-    [u.id, o.categoria, corpo.data.colecao, o.fonte, o.fonteId, chaveObra(o.titulo, o.autor), o.titulo, o.autor, o.ano],
+    [u.id, o.categoria, corpo.data.colecao, o.fonte, o.fonteId, chaveDe(o), o.titulo, o.autor, o.ano],
   );
   return c.json({ ok: true }, 201);
 });
@@ -102,7 +102,7 @@ estante.post('/favorito', async (c) => {
   if (!o) return c.json({ erro: 'Escolha a obra pela busca.' }, 400);
   await getPool().query(
     'INSERT IGNORE INTO shelf_favorites (user_id, categoria, fonte, fonte_id, chave, titulo, autor, ano) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [u.id, o.categoria, o.fonte, o.fonteId, chaveObra(o.titulo, o.autor), o.titulo, o.autor, o.ano],
+    [u.id, o.categoria, o.fonte, o.fonteId, chaveDe(o), o.titulo, o.autor, o.ano],
   );
   return c.json({ ok: true }, 201);
 });

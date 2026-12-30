@@ -43,6 +43,21 @@ function anoDe(s: unknown): number | null {
   return n >= 1000 && n <= 2100 ? n : null;
 }
 
+/** Chave de duplicata: filmes e séries usam título + ano (há refilmagens com o mesmo nome); o resto, título + autor/artista. */
+export function chaveDe(o: { categoria: CategoriaObra; titulo: string; autor: string | null; ano: number | null }): string {
+  return o.categoria === 'filmes' ? chaveObra(o.titulo, o.ano ? String(o.ano) : null) : chaveObra(o.titulo, o.autor);
+}
+
+/** Consulta do MusicBrainz: cada palavra deve aparecer no título da música OU no nome do artista (ex.: "oceanos djavan"). */
+export function consultaMusica(q: string): string {
+  const palavras = q
+    .replace(/[+\-&|!(){}\[\]^"~*?:\\/]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 6);
+  return palavras.map((t) => `(recording:${t} OR artist:${t})`).join(' AND ');
+}
+
 export function lerOpenLibrary(json: any): Obra[] {
   const docs: any[] = Array.isArray(json?.docs) ? json.docs : [];
   const r: Obra[] = [];
@@ -84,7 +99,7 @@ export function lerTmdb(json: any): Obra[] {
       fonte: 'tmdb',
       fonteId: `${d.media_type}-${d.id}`,
       titulo,
-      autor: d.media_type === 'tv' ? 'Série' : 'Filme',
+      autor: null,
       ano: anoDe(d.release_date ?? d.first_air_date),
     });
   }
@@ -101,7 +116,13 @@ export function lerMusicBrainz(json: any): Obra[] {
     const autor = Array.isArray(d['artist-credit']) ? limpar(d['artist-credit'].map((a: any) => (a?.name ?? '') + (a?.joinphrase ?? '')).join(''), 250) : null;
     r.push({ categoria: 'musicas', fonte: 'musicbrainz', fonteId: id, titulo, autor, ano: anoDe(d['first-release-date']) });
   }
-  return r;
+  const vistos = new Set<string>();
+  return r.filter((o) => {
+    const k = chaveObra(o.titulo, o.autor);
+    if (vistos.has(k)) return false;
+    vistos.add(k);
+    return true;
+  });
 }
 
 /** Referência assinada: o cliente só pode recomendar obras que a nossa busca devolveu (sem dados forjados). */

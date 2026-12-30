@@ -4,7 +4,7 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { cfg } from '../config.js';
 import { getPool } from '../db.js';
 import { notificar } from '../notificacoes.js';
-import { chaveObra, lerReferencia } from '../obras-puro.js';
+import { chaveDe, lerReferencia } from '../obras-puro.js';
 import { exigeAdmin, exigeLogin, type Usuario } from '../sessao.js';
 
 export const adminDescobrir = new Hono<{ Variables: { usuario: Usuario } }>();
@@ -13,10 +13,10 @@ adminDescobrir.use('*', exigeLogin, exigeAdmin);
 /** Obras e comentários, para moderação posterior (ocultar ou remover). */
 adminDescobrir.get('/obras', async (c) => {
   const [r] = await getPool().query<RowDataPacket[]>(
-    `SELECT w.id, w.categoria, w.titulo, w.autor, w.oculta, (SELECT display_name FROM users x WHERE x.id = w.created_by) AS quem,
+    `SELECT w.id, w.categoria, w.titulo, w.autor, w.ano, w.oculta, (SELECT display_name FROM users x WHERE x.id = w.created_by) AS quem,
             (SELECT COUNT(*) FROM work_comments k WHERE k.work_id = w.id) AS comentarios
        FROM works w ORDER BY w.id DESC LIMIT 200`);
-  return c.json({ obras: r.map((x) => ({ id: Number(x.id), categoria: x.categoria, titulo: x.titulo, autor: x.autor, oculta: Boolean(x.oculta), quem: x.quem, comentarios: Number(x.comentarios) })) });
+  return c.json({ obras: r.map((x) => ({ id: Number(x.id), categoria: x.categoria, titulo: x.titulo, autor: x.autor, ano: x.ano, oculta: Boolean(x.oculta), quem: x.quem, comentarios: Number(x.comentarios) })) });
 });
 
 adminDescobrir.put('/obras/:id{[0-9]+}/oculta', async (c) => {
@@ -69,7 +69,7 @@ adminDescobrir.post('/pedidos/:id{[0-9]+}/incluir', async (c) => {
   if (p[0].categoria !== o.categoria) return c.json({ erro: 'A obra é de outra categoria.' }, 400);
   await pool.query(
     'INSERT IGNORE INTO works (categoria, fonte, fonte_id, chave, titulo, autor, ano, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [o.categoria, o.fonte, o.fonteId, chaveObra(o.titulo, o.autor), o.titulo, o.autor, o.ano, p[0].user_id],
+    [o.categoria, o.fonte, o.fonteId, chaveDe(o), o.titulo, o.autor, o.ano, p[0].user_id],
   );
   await pool.query("UPDATE work_requests SET status = 'atendido' WHERE id = ?", [p[0].id]);
   await notificar(Number(p[0].user_id), 'pedido_obra', 'Sua obra foi incluída', `"${o.titulo}" já está no Descobrir.`, '/descobrir');

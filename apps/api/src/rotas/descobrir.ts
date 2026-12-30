@@ -6,7 +6,7 @@ import { getPool } from '../db.js';
 import { permitir } from '../limite.js';
 import { notificar } from '../notificacoes.js';
 import { BuscaIndisponivel, buscarObras } from '../obras-busca.js';
-import { CATEGORIAS_OBRA, assinarObra, chaveObra, lerReferencia, type CategoriaObra, type Obra } from '../obras-puro.js';
+import { CATEGORIAS_OBRA, assinarObra, chaveDe, lerReferencia, type CategoriaObra, type Obra } from '../obras-puro.js';
 import { exigeLogin, type Usuario } from '../sessao.js';
 
 const segredo = () => cfg.sessionSecret;
@@ -18,7 +18,7 @@ descobrirPublico.get('/previa/:categoria', async (c) => {
   const cat = c.req.param('categoria') as CategoriaObra;
   if (!CATEGORIAS_OBRA.includes(cat)) return c.json({ erro: 'Categoria inválida.' }, 404);
   const [r] = await getPool().query<RowDataPacket[]>(
-    `SELECT w.titulo, w.autor,
+    `SELECT w.titulo, w.autor, w.ano,
             (SELECT COUNT(*) FROM work_ups u WHERE u.work_id = w.id) AS ups,
             (SELECT COUNT(*) FROM work_comments k WHERE k.work_id = w.id AND k.oculto = 0) AS comentarios
        FROM works w WHERE w.categoria = ? AND w.oculta = 0
@@ -26,7 +26,7 @@ descobrirPublico.get('/previa/:categoria', async (c) => {
     [cat],
   );
   c.header('Cache-Control', 'public, max-age=60');
-  return c.json({ obras: r.map((x) => ({ titulo: x.titulo, autor: x.autor, ups: Number(x.ups), comentarios: Number(x.comentarios) })) });
+  return c.json({ obras: r.map((x) => ({ titulo: x.titulo, autor: x.autor, ano: x.ano, ups: Number(x.ups), comentarios: Number(x.comentarios) })) });
 });
 
 export const descobrir = new Hono<{ Variables: { usuario: Usuario } }>();
@@ -89,7 +89,7 @@ descobrir.post('/recomendar', async (c) => {
   if (!o) return c.json({ erro: 'Escolha a obra pela busca.' }, 400);
   if (!permitir(`recomendar:${u.id}`, 20, 3600_000)) return c.json({ erro: 'Muitas recomendações em pouco tempo. Tente mais tarde.' }, 429);
   const pool = getPool();
-  const [ex] = await pool.query<RowDataPacket[]>('SELECT id, oculta FROM works WHERE categoria = ? AND (chave = ? OR (fonte = ? AND fonte_id = ?)) LIMIT 1', [o.categoria, chaveObra(o.titulo, o.autor), o.fonte, o.fonteId]);
+  const [ex] = await pool.query<RowDataPacket[]>('SELECT id, oculta FROM works WHERE categoria = ? AND (chave = ? OR (fonte = ? AND fonte_id = ?)) LIMIT 1', [o.categoria, chaveDe(o), o.fonte, o.fonteId]);
   if (ex[0]) {
     if (ex[0].oculta) return c.json({ erro: 'Esta obra não está disponível para recomendação.' }, 409);
     return c.json({ existente: true, id: Number(ex[0].id) });
@@ -97,12 +97,12 @@ descobrir.post('/recomendar', async (c) => {
   try {
     const [ins] = await pool.query<ResultSetHeader>(
       'INSERT INTO works (categoria, fonte, fonte_id, chave, titulo, autor, ano, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [o.categoria, o.fonte, o.fonteId, chaveObra(o.titulo, o.autor), o.titulo, o.autor, o.ano, u.id],
+      [o.categoria, o.fonte, o.fonteId, chaveDe(o), o.titulo, o.autor, o.ano, u.id],
     );
     return c.json({ existente: false, id: ins.insertId }, 201);
   } catch (e: any) {
     if (e?.code === 'ER_DUP_ENTRY') {
-      const [d] = await pool.query<RowDataPacket[]>('SELECT id FROM works WHERE categoria = ? AND chave = ?', [o.categoria, chaveObra(o.titulo, o.autor)]);
+      const [d] = await pool.query<RowDataPacket[]>('SELECT id FROM works WHERE categoria = ? AND chave = ?', [o.categoria, chaveDe(o)]);
       return c.json({ existente: true, id: Number(d[0]?.id) });
     }
     throw e;

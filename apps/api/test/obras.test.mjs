@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assinarObra, chaveObra, lerMusicBrainz, lerOpenLibrary, lerReferencia, lerTmdb, precisaTraduzir, tituloBrasileiro } from '../dist/obras-puro.js';
+import { assinarObra, chaveObra, lerMusicBrainz, lerOpenLibrary, lerReferencia, lerTmdb, consultaMusica, chaveDe, precisaTraduzir, tituloBrasileiro } from '../dist/obras-puro.js';
 
 test('chave ignora acentos, maiúsculas e pontuação', () => {
   assert.equal(chaveObra('Dom Casmurro!', 'Machado de Assis'), chaveObra('dom  casmurro', 'machado de ássis'));
@@ -53,4 +53,21 @@ test('TMDB: título brasileiro quando o resultado veio com o original', () => {
   const t = { translations: [{ iso_3166_1: 'PT', iso_639_1: 'pt', data: { title: 'Sozinho em Casa' } }, { iso_3166_1: 'BR', iso_639_1: 'pt', data: { title: 'Esqueceram de Mim' } }] };
   assert.equal(tituloBrasileiro(t), 'Esqueceram de Mim');
   assert.equal(tituloBrasileiro({ translations: [] }), null);
+});
+
+test('música: busca por título e/ou artista; remove duplicatas de gravações', () => {
+  assert.equal(consultaMusica('Oceanos Djavan'), '(recording:Oceanos OR artist:Oceanos) AND (recording:Djavan OR artist:Djavan)');
+  assert.equal(consultaMusica('a:b "c"'), '(recording:a OR artist:a) AND (recording:b OR artist:b) AND (recording:c OR artist:c)');
+  const r = lerMusicBrainz({ recordings: [
+    { id: '1', title: 'Oceanos', 'artist-credit': [{ name: 'Djavan' }] },
+    { id: '2', title: 'Oceanos', 'artist-credit': [{ name: 'Djavan' }] },
+    { id: '3', title: 'Oceanos', 'artist-credit': [{ name: 'Outra Pessoa' }] },
+  ] });
+  assert.equal(r.length, 2);
+});
+
+test('filmes: refilmagens com o mesmo nome não colidem (título + ano)', () => {
+  const f = (ano) => ({ categoria: 'filmes', titulo: 'Ben-Hur', autor: null, ano });
+  assert.notEqual(chaveDe(f(1959)), chaveDe(f(2016)));
+  assert.equal(lerTmdb({ results: [{ id: 1, media_type: 'movie', title: 'X', release_date: '2001-01-01' }] })[0].autor, null);
 });

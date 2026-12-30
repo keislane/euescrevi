@@ -1,5 +1,5 @@
 import { cfg } from './config.js';
-import { lerMusicBrainz, lerOpenLibrary, lerTmdb, precisaTraduzir, tituloBrasileiro, type CategoriaObra, type Obra } from './obras-puro.js';
+import { consultaMusica, lerMusicBrainz, lerOpenLibrary, lerTmdb, precisaTraduzir, tituloBrasileiro, type CategoriaObra, type Obra } from './obras-puro.js';
 
 const UA = 'EuEscrevi/1.0 (https://euescrevi.com)';
 const cache = new Map<string, { ate: number; dados: Obra[] }>();
@@ -30,7 +30,7 @@ export async function buscarObras(categoria: CategoriaObra, q: string): Promise<
   if (process.env.BUSCA_FAKE) {
     // Só para testes locais: nenhuma chamada externa.
     const base = { categoria, fonte: categoria === 'livros' ? 'openlibrary' : categoria === 'filmes' ? 'tmdb' : 'musicbrainz' };
-    dados = [1, 2].map((n) => ({ ...base, fonteId: `fake-${termo}-${n}`, titulo: `${termo} ${n}`, autor: 'Autor Teste', ano: 2000 + n }));
+    dados = [1, 2].map((n) => ({ ...base, fonteId: `fake-${termo}-${n}`, titulo: `${termo} ${n}`, autor: categoria === 'filmes' ? null : 'Autor Teste', ano: 2000 + n }));
   } else if (categoria === 'livros') {
     const u = new URL('https://openlibrary.org/search.json');
     u.searchParams.set('q', termo);
@@ -63,10 +63,10 @@ export async function buscarObras(categoria: CategoriaObra, q: string): Promise<
     dados = lerTmdb(bruto).slice(0, 10);
   } else {
     const u = new URL('https://musicbrainz.org/ws/2/recording');
-    u.searchParams.set('query', termo);
+    u.searchParams.set('query', consultaMusica(termo) || termo);
     u.searchParams.set('fmt', 'json');
-    u.searchParams.set('limit', '10');
-    dados = lerMusicBrainz(await naFilaMusic(() => buscarJson(u.toString())));
+    u.searchParams.set('limit', '30');
+    dados = lerMusicBrainz(await naFilaMusic(() => buscarJson(u.toString()))).slice(0, 10);
   }
   if (cache.size > 500) cache.clear();
   cache.set(k, { ate: Date.now() + 10 * 60_000, dados });

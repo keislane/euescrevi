@@ -930,6 +930,8 @@ function PainelMissoes() {
 const ROTULO_CAT = { livros: 'Livros', musicas: 'Músicas', filmes: 'Vale a pena ver' };
 const QUERO = { livros: 'Quero ler', musicas: 'Quero ouvir', filmes: 'Quero assistir' };
 const FEITO = { livros: 'Já li', musicas: 'Já ouvi', filmes: 'Já assisti' };
+// Livros: título — autor. Filmes e séries: título (ano). Músicas: título — cantor ou banda.
+const sufixoObra = (o, cat) => (cat === 'filmes' ? (o.ano ? ` (${o.ano})` : '') : o.autor ? ` — ${o.autor}` : '');
 const avisarEstante = () => window.dispatchEvent(new Event('estante-mudou'));
 
 function PreviaPublica() {
@@ -950,7 +952,7 @@ function PreviaPublica() {
           {cat === c && (
             <div>
               {obras.length === 0 && <p>Ainda sem recomendações.</p>}
-              {obras.map((o, i) => <p key={i}><strong>{o.titulo}</strong>{o.autor ? ` — ${o.autor}` : ''} · {o.ups} UPs · {o.comentarios} comentários</p>)}
+              {obras.map((o, i) => <p key={i}><strong>{o.titulo}</strong>{sufixoObra(o, cat)} · {o.ups} UPs · {o.comentarios} comentários</p>)}
               <p><em>Para ver mais, entre ou peça um convite.</em></p>
             </div>
           )}
@@ -978,7 +980,7 @@ function BuscaObra({ categoria, rotuloAcao, aoEscolher, aoPedir }) {
       {msg && <p style={estilo.erro}>{msg}</p>}
       {res && res.length === 0 && <p>Nada encontrado.</p>}
       {res && res.map((o) => (
-        <p key={o.fonteId}>{o.titulo}{o.autor ? ` — ${o.autor}` : ''}{o.ano ? ` (${o.ano})` : ''} {rotuloAcao.map(([rot, fn]) => <button key={rot} onClick={() => fn(o)}>{rot}</button>)}</p>
+        <p key={o.fonteId}>{o.titulo}{sufixoObra(o, categoria)} {rotuloAcao.map(([rot, fn]) => <button key={rot} onClick={() => fn(o)}>{rot}</button>)}</p>
       ))}
       {res && aoPedir && <p><button onClick={aoPedir}>Não encontrou o que procurava?</button></p>}
     </div>
@@ -1048,7 +1050,7 @@ function Descobrir() {
       {obras.length === 0 && <p>Ainda sem recomendações.</p>}
       {obras.map((o) => (
         <p key={o.id}>
-          <strong>{o.titulo}</strong>{o.autor ? ` — ${o.autor}` : ''}{o.ano ? ` (${o.ano})` : ''} · {o.ups} UPs · {o.comentarios} comentários{' '}
+          <strong>{o.titulo}</strong>{sufixoObra(o, cat)} · {o.ups} UPs · {o.comentarios} comentários{' '}
           <button onClick={() => up(o.id)}>{o.euUp ? 'Tirar UP' : 'UP'}</button>{' '}
           <button onClick={() => favoritar(o.id)}>{o.euFavorito ? '♥ Favorito' : '♡ Favoritar'}</button>{' '}
           <button onClick={() => estante(o.id, 'quero')} disabled={o.minhaColecao === 'quero'}>{o.minhaColecao === 'quero' ? 'Salvo' : 'Salvar'}</button>{' '}
@@ -1057,7 +1059,7 @@ function Descobrir() {
       ))}
       {det && (
         <div style={{ borderTop: '1px solid #ccc', marginTop: 8, paddingTop: 8 }}>
-          <h3>{det.obra.titulo}</h3>
+          <h3>{det.obra.titulo}{sufixoObra(det.obra, cat)}</h3>
           <p>Recomendada por {det.obra.recomendadaPor ?? 'alguém'} · {det.obra.ups} UPs</p>
           {det.recomendacoes.map((r, i) => <p key={i}>👍 {r.nome}{r.texto ? `: ${r.texto}` : ''}</p>)}
           <p>
@@ -1105,7 +1107,7 @@ function Estante() {
         <div>
           <h3>Favoritos ({dados.favoritos.length})</h3>
           {dados.favoritos.map((i) => (
-            <p key={i.id}>♥ {i.titulo}{i.autor ? ` — ${i.autor}` : ''}{i.ano ? ` (${i.ano})` : ''}{' '}
+            <p key={i.id}>♥ {i.titulo}{sufixoObra(i, cat)}{' '}
               <button onClick={async () => { await chamar(`/estante/favorito/${i.id}`, { method: 'DELETE' }); carregar(); }}>Remover</button></p>
           ))}
         </div>
@@ -1114,7 +1116,7 @@ function Estante() {
         <div key={col.chave}>
           <h3>{col.nome} ({col.itens.length})</h3>
           {col.itens.map((i) => (
-            <p key={i.id}>{i.titulo}{i.autor ? ` — ${i.autor}` : ''}{i.ano ? ` (${i.ano})` : ''}{' '}
+            <p key={i.id}>{i.titulo}{sufixoObra(i, cat)}{' '}
               <button onClick={async () => { await chamar(`/estante/item/${i.id}`, { method: 'PUT', body: { colecao: col.chave === 'feito' ? 'quero' : 'feito' } }); carregar(); }}>Mover</button>{' '}
               <button onClick={async () => { await chamar(`/estante/item/${i.id}`, { method: 'DELETE' }); carregar(); }}>Remover</button></p>
           ))}
@@ -1157,7 +1159,7 @@ function PainelDescobrir() {
       <h3>Obras</h3>
       {obras.map((o) => (
         <p key={o.id} style={{ opacity: o.oculta ? 0.5 : 1 }}>
-          [{o.categoria}] {o.titulo}{o.autor ? ` — ${o.autor}` : ''} · por {o.quem ?? '—'} · {o.comentarios} coment.{' '}
+          [{o.categoria}] {o.titulo}{sufixoObra(o, o.categoria)} · por {o.quem ?? '—'} · {o.comentarios} coment.{' '}
           <button onClick={async () => { await chamar(`/admin/descobrir/obras/${o.id}/oculta`, { method: 'PUT', body: { oculta: !o.oculta } }); carregar(); }}>{o.oculta ? 'Mostrar' : 'Ocultar'}</button>{' '}
           <button onClick={async () => { const r = await chamar(`/admin/descobrir/obras/${o.id}/comentarios`); setCom({ obra: o.id, lista: r.dados.comentarios || [] }); }}>Comentários</button>{' '}
           <button onClick={async () => { if (window.confirm('Remover de vez?')) { await chamar(`/admin/descobrir/obras/${o.id}`, { method: 'DELETE' }); carregar(); } }}>Remover</button>

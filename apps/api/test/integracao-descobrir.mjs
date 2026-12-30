@@ -49,7 +49,7 @@ assert.equal(det.dados.obra.recomendadaPor.length > 0, true);
 
 // A prévia pública mostra só título, autor, UPs e comentários (sem quem recomendou)
 const prev = await pedir('/publico/descobrir/previa/livros');
-assert.deepEqual(Object.keys(prev.dados.obras[0]).sort(), ['autor', 'comentarios', 'titulo', 'ups']);
+assert.deepEqual(Object.keys(prev.dados.obras[0]).sort(), ['ano', 'autor', 'comentarios', 'titulo', 'ups']);
 assert.equal(prev.dados.obras[0].ups, 1);
 assert.equal(prev.dados.obras[0].comentarios, 1);
 
