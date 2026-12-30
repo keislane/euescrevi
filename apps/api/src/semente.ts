@@ -1,4 +1,5 @@
 import type { Pool } from 'mysql2/promise';
+import { MISSOES_INICIAIS } from './missoes-semente.js';
 import { LIVROS_DEUTEROCANONICOS, LIVROS_PROTESTANTE, LIVROS_VARIAVEIS, listaCatolica } from './biblia-dados.js';
 
 /** Carga do catálogo bíblico. Roda a cada início e mantém o catálogo igual ao arquivo de dados. */
@@ -21,4 +22,11 @@ export async function semearBiblia(pool: Pool): Promise<void> {
      ON DUPLICATE KEY UPDATE ordem = VALUES(ordem), capitulos = VALUES(capitulos)`,
     [linhas],
   );
+}
+
+/** Biblioteca inicial de missões: só entra se a tabela estiver vazia (depois disso, quem manda é o painel). */
+export async function semearMissoes(pool: Pool): Promise<void> {
+  const [r] = await pool.query<import('mysql2').RowDataPacket[]>('SELECT COUNT(*) AS n FROM missions');
+  if (Number(r[0]?.n ?? 0) > 0) return;
+  await pool.query('INSERT INTO missions (categoria, texto) VALUES ?', [MISSOES_INICIAIS.map(([c, t]) => [c, t])]);
 }

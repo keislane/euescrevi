@@ -805,6 +805,122 @@ function Avisos({ usuario }) {
   );
 }
 
+function Missoes() {
+  const [aberto, setAberto] = React.useState(false);
+  const [atual, setAtual] = React.useState(null);
+  const [proposta, setProposta] = React.useState(null);
+  const [msg, setMsg] = React.useState('');
+  const [badge, setBadge] = React.useState(null);
+  const [con, setCon] = React.useState(null);
+
+  const carregar = React.useCallback(async () => {
+    const [a, c] = await Promise.all([chamar('/missoes/atual'), chamar('/missoes/conquistas')]);
+    if (a.ok) setAtual(a.dados.missao);
+    if (c.ok) setCon(c.dados);
+  }, []);
+  React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
+
+  if (!aberto) return <p><button onClick={() => setAberto(true)}>Missões</button></p>;
+
+  async function sortear(excluir) {
+    setMsg('');
+    const r = await chamar('/missoes/sortear', { method: 'POST', body: { excluir: excluir ?? null } });
+    if (r.ok) setProposta(r.dados.proposta); else setMsg(r.dados.erro || 'Erro.');
+  }
+  async function aceitar() {
+    const r = await chamar('/missoes/aceitar', { method: 'POST', body: { id: proposta.id } });
+    if (r.ok) { setAtual(r.dados.missao); setProposta(null); setBadge(null); setMsg(''); } else setMsg(r.dados.erro || 'Erro.');
+  }
+  async function concluir() {
+    const r = await chamar('/missoes/concluir', { method: 'POST' });
+    if (!r.ok) return setMsg(r.dados.erro || 'Erro.');
+    setAtual(null);
+    setBadge(r.dados.badge);
+    setMsg(`Missão de ${r.dados.rotuloCategoria} concluída. Que bom!`);
+    carregar();
+  }
+  async function desistir() {
+    await chamar('/missoes/desistir', { method: 'POST' });
+    setAtual(null); setMsg('Tudo bem, sem pressa.'); carregar();
+  }
+
+  return (
+    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+      <h2>Missões</h2>
+      {atual && (
+        <div>
+          <p><em>Em andamento:</em> {atual.texto}</p>
+          <button onClick={concluir}>Concluí</button> <button onClick={desistir}>Desistir</button>
+        </div>
+      )}
+      {!atual && !proposta && <button onClick={() => sortear(null)}>Sortear uma missão</button>}
+      {!atual && proposta && (
+        <div>
+          <p>{proposta.texto}</p>
+          <button onClick={aceitar}>Aceitar</button> <button onClick={() => sortear(proposta.id)}>Sortear outra</button> <button onClick={() => { setProposta(null); }}>Ignorar</button>
+        </div>
+      )}
+      {msg && <p>{msg}</p>}
+      {badge && <p style={{ fontWeight: 'bold' }}>🎖️ Nova badge: {badge.rotuloCategoria}, marco {badge.marco} (apresentação especial virá com o design)</p>}
+      {con && (
+        <details>
+          <summary>Minhas conquistas ({con.total} de {con.possiveis})</summary>
+          <ul>{con.badges.map((b) => <li key={b.categoria + b.marco} style={{ opacity: b.conquistada ? 1 : 0.4 }}>{b.rotuloCategoria} · marco {b.marco} {b.conquistada ? '✔' : ''}</li>)}</ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function OQueLer() {
+  const [ref, setRef] = React.useState(null);
+  const [flut, setFlut] = React.useState([]);
+  const [msg, setMsg] = React.useState('');
+  async function sortear() {
+    const r = await chamar('/ferramentas/o-que-ler', { method: 'POST' });
+    if (r.ok) { setRef(r.dados.referencia); setFlut(r.dados.flutuantes); setMsg(''); } else setMsg(r.dados.erro || 'Erro.');
+  }
+  return (
+    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+      <h2>O que vou ler hoje?</h2>
+      <p style={{ color: '#999', fontSize: 14, lineHeight: 1.8 }}>{flut.join('  ·  ')}</p>
+      {ref && <p style={{ fontSize: 28, fontFamily: 'Georgia, serif' }}>{ref}</p>}
+      <button onClick={sortear}>Sortear</button>
+      {msg && <p>{msg}</p>}
+    </section>
+  );
+}
+
+function PainelMissoes() {
+  const [aberto, setAberto] = React.useState(false);
+  const [lista, setLista] = React.useState([]);
+  const [cat, setCat] = React.useState('palavra');
+  const [texto, setTexto] = React.useState('');
+  const [msg, setMsg] = React.useState('');
+  const carregar = React.useCallback(async () => { const r = await chamar('/admin/missoes'); if (r.ok) setLista(r.dados.missoes); }, []);
+  React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
+  if (!aberto) return <p><button onClick={() => setAberto(true)}>Abrir biblioteca de missões (admin)</button></p>;
+  async function criar() {
+    const r = await chamar('/admin/missoes', { method: 'POST', body: { categoria: cat, texto } });
+    if (r.ok) { setTexto(''); setMsg(''); carregar(); } else setMsg(r.dados.erro || 'Erro.');
+  }
+  async function alternar(m) {
+    await chamar(`/admin/missoes/${m.id}`, { method: 'PUT', body: { categoria: m.categoria, texto: m.texto, ativa: !m.ativa } });
+    carregar();
+  }
+  return (
+    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+      <h2>Biblioteca de missões (admin)</h2>
+      <select value={cat} onChange={(e) => setCat(e.target.value)}>
+        {['palavra', 'gentileza', 'gratidao', 'contemplacao', 'servico', 'bem-estar'].map((c) => <option key={c}>{c}</option>)}
+      </select>
+      <input style={estilo.campo} value={texto} maxLength={300} onChange={(e) => setTexto(e.target.value)} placeholder="Nova proposta" />
+      <button onClick={criar}>Adicionar</button> {msg && <span style={estilo.erro}>{msg}</span>}
+      <ul>{lista.map((m) => <li key={m.id} style={{ opacity: m.ativa ? 1 : 0.4 }}>[{m.categoria}] {m.texto} <button onClick={() => alternar(m)}>{m.ativa ? 'Esconder' : 'Reativar'}</button></li>)}</ul>
+    </section>
+  );
+}
+
 function PainelBlog() {
   const [aberto, setAberto] = React.useState(false);
   const [artigos, setArtigos] = React.useState([]);
@@ -1008,11 +1124,14 @@ function App() {
           <Leitura usuario={usuario} key={usuario.lista} />
           <Rankings />
           <ClubeAno />
-          <Clubes /></UsuarioCtx.Provider>
+          <Clubes />
+          <Missoes />
+          <OQueLer /></UsuarioCtx.Provider>
           <Avisos usuario={usuario} />
           <Perfil usuario={usuario} aoSalvar={carregar} />
           {usuario.papel === 'admin' && <EmailTeste />}
           {usuario.papel === 'admin' && <PainelBlog />}
+          {usuario.papel === 'admin' && <PainelMissoes />}
           <Convites />
         </>
       )}

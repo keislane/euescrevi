@@ -397,4 +397,42 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '011_missoes',
+    statements: [
+      // Biblioteca de propostas, administrada pelo painel. ativa = 0 esconde sem perder o histórico.
+      `CREATE TABLE IF NOT EXISTS missions (
+         id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         categoria ENUM('palavra','gentileza','gratidao','contemplacao','servico','bem-estar') NOT NULL,
+         texto VARCHAR(300) NOT NULL,
+         ativa TINYINT(1) NOT NULL DEFAULT 1,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         KEY ix_mission_ativa (ativa, categoria)
+       ) ${TABELA}`,
+
+      // Uma missão por vez em andamento por pessoa (garantido no código, com trava).
+      `CREATE TABLE IF NOT EXISTS user_missions (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         user_id BIGINT UNSIGNED NOT NULL,
+         mission_id INT UNSIGNED NOT NULL,
+         categoria ENUM('palavra','gentileza','gratidao','contemplacao','servico','bem-estar') NOT NULL,
+         texto VARCHAR(300) NOT NULL,
+         status ENUM('em_andamento','concluida','desistiu') NOT NULL DEFAULT 'em_andamento',
+         accepted_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         finished_at DATETIME(3) NULL,
+         KEY ix_um_user (user_id, status),
+         CONSTRAINT fk_um_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // 12 badges possíveis: 6 categorias x 2 marcos.
+      `CREATE TABLE IF NOT EXISTS user_badges (
+         user_id BIGINT UNSIGNED NOT NULL,
+         categoria ENUM('palavra','gentileza','gratidao','contemplacao','servico','bem-estar') NOT NULL,
+         marco TINYINT UNSIGNED NOT NULL,
+         earned_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         PRIMARY KEY (user_id, categoria, marco),
+         CONSTRAINT fk_badge_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+    ],
+  },
 ];
