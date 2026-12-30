@@ -23,6 +23,20 @@ const estilo = {
   erro: { color: '#b3261e' },
 };
 
+// Aceita só números e monta DD/MM/AAAA enquanto a pessoa digita.
+function mascararData(texto) {
+  const n = texto.replace(/\D/g, '').slice(0, 8);
+  if (n.length <= 2) return n;
+  if (n.length <= 4) return `${n.slice(0, 2)}/${n.slice(2)}`;
+  return `${n.slice(0, 2)}/${n.slice(2, 4)}/${n.slice(4)}`;
+}
+
+// DD/MM/AAAA -> AAAA-MM-DD (formato que a API recebe). Devolve '' se estiver incompleta.
+function dataParaIso(br) {
+  const m = br.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}
+
 function Campo({ rotulo, ...props }) {
   return (
     <label>
@@ -61,7 +75,12 @@ function Cadastro({ aoEntrar }) {
   async function enviar(e) {
     e.preventDefault();
     setErro('');
-    const r = await chamar('/auth/cadastro', { method: 'POST', body: f });
+    const iso = dataParaIso(f.nascimento);
+    if (!iso) {
+      setErro('Informe a data de nascimento no formato dia/mês/ano, por exemplo 25/12/1990.');
+      return;
+    }
+    const r = await chamar('/auth/cadastro', { method: 'POST', body: { ...f, nascimento: iso } });
     if (r.ok) {
       history.replaceState(null, '', '/');
       aoEntrar();
@@ -74,7 +93,15 @@ function Cadastro({ aoEntrar }) {
       <Campo rotulo="Nome" value={f.nome} onChange={muda('nome')} />
       <Campo rotulo="E-mail" type="email" value={f.email} onChange={muda('email')} />
       <Campo rotulo="Senha (mínimo 10 caracteres)" type="password" value={f.senha} onChange={muda('senha')} />
-      <Campo rotulo="Data de nascimento" type="date" value={f.nascimento} onChange={muda('nascimento')} />
+      <Campo
+        rotulo="Data de nascimento (dia/mês/ano)"
+        inputMode="numeric"
+        placeholder="DD/MM/AAAA"
+        autoComplete="bday"
+        maxLength={10}
+        value={f.nascimento}
+        onChange={(e) => setF({ ...f, nascimento: mascararData(e.target.value) })}
+      />
       <label style={{ display: 'block', margin: '0 0 14px' }}>
         <input type="checkbox" checked={f.maiorDeIdade} onChange={muda('maiorDeIdade')} /> Tenho 18 anos ou mais
       </label>
