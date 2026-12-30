@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import { cfg } from './config.js';
 import { bancoConfigurado, estadoBanco, iniciarBanco } from './db.js';
 import { log } from './log.js';
+import { biblia } from './biblia.js';
 import { auth } from './rotas/auth.js';
 import { convites } from './rotas/convites.js';
 import { eu } from './rotas/eu.js';
@@ -41,6 +42,8 @@ app.use('/auth/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado
 app.use('/convites/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
 app.use('/eu/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
 
+app.use('/biblia/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
+app.route('/biblia', biblia);
 app.route('/auth', auth);
 app.route('/convites', convites);
 app.route('/eu', eu);

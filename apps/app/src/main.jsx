@@ -111,6 +111,102 @@ function Cadastro({ aoEntrar }) {
   );
 }
 
+
+function EsqueciSenha({ voltar }) {
+  const [email, setEmail] = React.useState('');
+  const [msg, setMsg] = React.useState('');
+  const [erro, setErro] = React.useState('');
+  async function enviar(e) {
+    e.preventDefault();
+    setErro('');
+    const r = await chamar('/auth/esqueci', { method: 'POST', body: { email } });
+    if (r.ok) setMsg(r.dados.mensagem);
+    else setErro(r.dados.erro || 'Não foi possível enviar agora.');
+  }
+  return (
+    <form onSubmit={enviar}>
+      <p>Informe o e-mail da sua conta para receber o link de redefinição.</p>
+      <Campo rotulo="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      {erro && <p style={estilo.erro}>{erro}</p>}
+      {msg && <p>{msg}</p>}
+      <button style={estilo.botao}>Enviar link</button>{' '}
+      <button type="button" onClick={voltar}>Voltar</button>
+    </form>
+  );
+}
+
+function Redefinir() {
+  const token = new URLSearchParams(location.search).get('redefinir') || '';
+  const [senha, setSenha] = React.useState('');
+  const [erro, setErro] = React.useState('');
+  const [feito, setFeito] = React.useState(false);
+  async function enviar(e) {
+    e.preventDefault();
+    setErro('');
+    const r = await chamar('/auth/redefinir', { method: 'POST', body: { token, senha } });
+    if (r.ok) setFeito(true);
+    else setErro(r.dados.erro || 'Não foi possível redefinir agora.');
+  }
+  if (feito) {
+    return (
+      <p>
+        Senha alterada. <a href="/">Entrar</a>
+      </p>
+    );
+  }
+  return (
+    <form onSubmit={enviar}>
+      <Campo rotulo="Nova senha (mínimo 10 caracteres)" type="password" value={senha} onChange={(e) => setSenha(e.target.value)} />
+      {erro && <p style={estilo.erro}>{erro}</p>}
+      <button style={estilo.botao}>Salvar nova senha</button>
+    </form>
+  );
+}
+
+function Perfil({ usuario, aoSalvar }) {
+  const [nome, setNome] = React.useState(usuario.nome);
+  const [lista, setLista] = React.useState(usuario.lista);
+  const [msg, setMsg] = React.useState('');
+  async function salvar(e) {
+    e.preventDefault();
+    setMsg('');
+    const r = await chamar('/eu', { method: 'PATCH', body: { nome, lista } });
+    if (r.ok) {
+      setMsg('Salvo.');
+      aoSalvar();
+    } else setMsg(r.dados.erro || 'Não foi possível salvar.');
+  }
+  return (
+    <form onSubmit={salvar}>
+      <h2>Perfil</h2>
+      <Campo rotulo="Nome de exibição" value={nome} onChange={(e) => setNome(e.target.value)} />
+      <label>
+        Lista bíblica
+        <select style={estilo.campo} value={lista} onChange={(e) => setLista(e.target.value)}>
+          <option value="protestante">Protestante (66 livros)</option>
+          <option value="catolica" disabled>Católica (73 livros), em breve</option>
+        </select>
+      </label>
+      {msg && <p>{msg}</p>}
+      <button style={estilo.botao}>Salvar</button>
+    </form>
+  );
+}
+
+function EmailTeste() {
+  const [msg, setMsg] = React.useState('');
+  async function enviar() {
+    setMsg('Enviando…');
+    const r = await chamar('/eu/email-teste', { method: 'POST' });
+    setMsg(r.ok ? 'E-mail de teste enviado para você.' : 'Falha no envio. Veja os logs da API.');
+  }
+  return (
+    <p>
+      <button onClick={enviar}>Enviar e-mail de teste (admin)</button> {msg}
+    </p>
+  );
+}
+
 function Convites() {
   const [dados, setDados] = React.useState(null);
   const [novo, setNovo] = React.useState(null);
@@ -158,6 +254,7 @@ function Convites() {
 
 function App() {
   const [usuario, setUsuario] = React.useState(undefined);
+  const [esqueci, setEsqueci] = React.useState(false);
   const [aba, setAba] = React.useState(new URLSearchParams(location.search).get('convite') ? 'cadastro' : 'entrar');
   const carregar = React.useCallback(async () => {
     const r = await chamar('/eu');
@@ -167,6 +264,14 @@ function App() {
   async function sair() {
     await chamar('/auth/sair', { method: 'POST' });
     setUsuario(null);
+  }
+  if (new URLSearchParams(location.search).get('redefinir')) {
+    return (
+      <main style={estilo.pagina}>
+        <h1>Eu escrevi</h1>
+        <Redefinir />
+      </main>
+    );
   }
   return (
     <main style={estilo.pagina}>
@@ -180,13 +285,24 @@ function App() {
             <button onClick={() => setAba('entrar')} disabled={aba === 'entrar'}>Entrar</button>{' '}
             <button onClick={() => setAba('cadastro')} disabled={aba === 'cadastro'}>Criar conta</button>
           </p>
-          {aba === 'entrar' ? <Entrar aoEntrar={carregar} /> : <Cadastro aoEntrar={carregar} />}
+          {esqueci ? (
+            <EsqueciSenha voltar={() => setEsqueci(false)} />
+          ) : aba === 'entrar' ? (
+            <>
+              <Entrar aoEntrar={carregar} />
+              <p><button type="button" onClick={() => setEsqueci(true)}>Esqueci minha senha</button></p>
+            </>
+          ) : (
+            <Cadastro aoEntrar={carregar} />
+          )}
         </>
       )}
       {usuario && (
         <>
           <p>Olá, <strong>{usuario.nome}</strong> (@{usuario.username}){usuario.papel === 'admin' ? ' · admin' : ''}.</p>
           <p><button style={estilo.botao} onClick={sair}>Sair</button></p>
+          <Perfil usuario={usuario} aoSalvar={carregar} />
+          {usuario.papel === 'admin' && <EmailTeste />}
           <Convites />
         </>
       )}

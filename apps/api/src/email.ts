@@ -1,0 +1,46 @@
+import nodemailer, { type Transporter } from 'nodemailer';
+import { log } from './log.js';
+
+const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD } = process.env;
+
+export const emailConfigurado = Boolean(SMTP_HOST && SMTP_USER && SMTP_PASSWORD);
+
+let transporte: Transporter | null = null;
+
+function obter(): Transporter {
+  if (!transporte) {
+    const porta = Number(SMTP_PORT) || 465;
+    transporte = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: porta,
+      secure: porta === 465,
+      auth: { user: SMTP_USER, pass: SMTP_PASSWORD },
+    });
+  }
+  return transporte;
+}
+
+function escapar(t: string): string {
+  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Envia um e-mail simples. Devolve false (sem derrubar nada) se falhar. */
+export async function enviarEmail(para: string, assunto: string, texto: string): Promise<boolean> {
+  if (!emailConfigurado) {
+    log.warn('E-mail não configurado; mensagem não enviada.');
+    return false;
+  }
+  try {
+    await obter().sendMail({
+      from: `"Eu escrevi" <${SMTP_USER}>`,
+      to: para,
+      subject: assunto,
+      text: texto,
+      html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5">${escapar(texto).replace(/\n/g, '<br>')}</div>`,
+    });
+    return true;
+  } catch (e) {
+    log.erro('Falha ao enviar e-mail', e);
+    return false;
+  }
+}

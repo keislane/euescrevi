@@ -96,4 +96,39 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '002_biblia_e_redefinicao_de_senha',
+    statements: [
+      `CREATE TABLE IF NOT EXISTS bible_books (
+         id SMALLINT UNSIGNED NOT NULL PRIMARY KEY,
+         slug VARCHAR(40) NOT NULL,
+         nome VARCHAR(60) NOT NULL,
+         abreviacao VARCHAR(8) NOT NULL,
+         testamento ENUM('AT','NT') NOT NULL,
+         UNIQUE KEY uq_bible_slug (slug)
+       ) ${TABELA}`,
+
+      `CREATE TABLE IF NOT EXISTS bible_book_lists (
+         book_id SMALLINT UNSIGNED NOT NULL,
+         lista ENUM('protestante','catolica') NOT NULL,
+         ordem SMALLINT UNSIGNED NOT NULL,
+         capitulos SMALLINT UNSIGNED NOT NULL,
+         PRIMARY KEY (book_id, lista),
+         KEY ix_bible_lista_ordem (lista, ordem),
+         CONSTRAINT fk_bbl_book FOREIGN KEY (book_id) REFERENCES bible_books (id)
+       ) ${TABELA}`,
+
+      `CREATE TABLE IF NOT EXISTS password_resets (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         user_id BIGINT UNSIGNED NOT NULL,
+         token_hash CHAR(64) NOT NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         expires_at DATETIME(3) NOT NULL,
+         used_at DATETIME(3) NULL,
+         UNIQUE KEY uq_reset_token (token_hash),
+         KEY ix_reset_user (user_id),
+         CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+    ],
+  },
 ];

@@ -2,8 +2,9 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { cfg } from '../config.js';
-import { cifrar, conferirSenha, hashSenha, iguaisSemVazar, sha256 } from '../crypto.js';
+import { cifrar, conferirSenha, hashSenha, iguaisSemVazar, sha256, tokenAleatorio } from '../crypto.js';
 import { getPool } from '../db.js';
+import { enviarEmail } from '../email.js';
 import { dataValida, hojeBrasilia, idadeEm } from '../idade.js';
 import { permitir } from '../limite.js';
 import { log } from '../log.js';
@@ -152,4 +153,82 @@ auth.post('/entrar', async (c) => {
 auth.post('/sair', async (c) => {
   await encerrarSessao(c);
   return c.json({ ok: true });
+});
+
+// ---------- Recuperação de senha ----------
+const esqueciSchema = z.object({ email: z.string().trim().toLowerCase().email().max(190) });
+const MSG_ESQUECI = 'Se esse e-mail tiver conta, você vai receber as instruções em instantes.';
+
+auth.post('/esqueci', async (c) => {
+  const r = esqueciSchema.safeParse(await c.req.json().catch(() => null));
+  if (!r.success) return c.json({ erro: 'E-mail inválido.' }, 400);
+  const email = r.data.email;
+  if (!permitir(`esqueci-ip:${ipDe(c)}`, 10, 60 * 60_000) || !permitir(`esqueci:${email}`, 3, 60 * 60_000)) {
+    return c.json({ erro: 'Muitas tentativas. Tente de novo mais tarde.' }, 429);
+  }
+
+  const [linhas] = await getPool().query<RowDataPacket[]>(
+    "SELECT id, display_name FROM users WHERE email = ? AND status = 'ativo' LIMIT 1",
+    [email],
+  );
+  const u = linhas[0];
+  if (u) {
+    const token = tokenAleatorio(32);
+    await getPool().query('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)', [
+      u.id,
+      sha256(token),
+      new Date(Date.now() + 60 * 60_000),
+    ]);
+    const link = `${cfg.appUrl}/?redefinir=${token}`;
+    await enviarEmail(
+      email,
+      'Redefinir sua senha no Eu escrevi',
+      `Olá, ${u.display_name}.\n\nPara escolher uma nova senha, abra o link abaixo. Ele vale por 1 hora e só pode ser usado uma vez:\n\n${link}\n\nSe você não pediu isso, ignore esta mensagem: sua senha continua a mesma.`,
+    );
+  }
+  return c.json({ mensagem: MSG_ESQUECI });
+});
+
+const redefinirSchema = z.object({
+  token: z.string().trim().min(20).max(200),
+  senha: z.string().min(10, 'A senha deve ter pelo menos 10 caracteres.').max(128, 'A senha é longa demais.'),
+});
+
+auth.post('/redefinir', async (c) => {
+  const r = redefinirSchema.safeParse(await c.req.json().catch(() => null));
+  if (!r.success) return c.json({ erro: r.error.issues[0]?.message ?? 'Dados inválidos.' }, 400);
+  if (!permitir(`redefinir:${ipDe(c)}`, 20, 15 * 60_000)) {
+    return c.json({ erro: 'Muitas tentativas. Tente de novo em alguns minutos.' }, 429);
+  }
+  const novoHash = await hashSenha(r.data.senha);
+  const conn = await getPool().getConnection();
+  try {
+    await conn.beginTransaction();
+    const [linhas] = await conn.query<RowDataPacket[]>(
+      'SELECT id, user_id, expires_at, used_at FROM password_resets WHERE token_hash = ? FOR UPDATE',
+      [sha256(r.data.token)],
+    );
+    const p = linhas[0];
+    if (!p || p.used_at || new Date(p.expires_at).getTime() < Date.now()) {
+      await conn.rollback();
+      return c.json({ erro: 'Link inválido ou expirado. Peça um novo.' }, 400);
+    }
+    await conn.query('UPDATE users SET password_hash = ? WHERE id = ?', [novoHash, p.user_id]);
+    await conn.query('UPDATE password_resets SET used_at = ? WHERE id = ?', [new Date(), p.id]);
+    await conn.query('DELETE FROM sessions WHERE user_id = ?', [p.user_id]);
+    await conn.query('INSERT INTO audit_log (actor_id, action, target_type, target_id) VALUES (?, ?, ?, ?)', [
+      p.user_id,
+      'senha_redefinida',
+      'user',
+      String(p.user_id),
+    ]);
+    await conn.commit();
+    return c.json({ ok: true });
+  } catch (e) {
+    await conn.rollback().catch(() => undefined);
+    log.erro('Falha ao redefinir senha', e);
+    return c.json({ erro: 'Não foi possível redefinir agora.' }, 500);
+  } finally {
+    conn.release();
+  }
 });

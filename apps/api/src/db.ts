@@ -1,6 +1,7 @@
 import mysql from 'mysql2/promise';
 import { MIGRACOES } from './migrations.js';
 import { log } from './log.js';
+import { semearBiblia } from './semente.js';
 
 const { DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } = process.env;
 
@@ -63,6 +64,7 @@ export async function iniciarBanco(): Promise<void> {
       await conn.query('INSERT INTO schema_migrations (id) VALUES (?)', [m.id]);
       log.info(`Migração aplicada: ${m.id}`);
     }
+    await semearBiblia(getPool());
     const [total] = await conn.query<mysql.RowDataPacket[]>('SELECT COUNT(*) AS n FROM schema_migrations');
     estadoBanco.migracoesAplicadas = Number(total[0]?.n ?? 0);
     await conn.query("SELECT RELEASE_LOCK('euescrevi_migracoes')");

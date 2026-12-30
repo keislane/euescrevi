@@ -1,7 +1,44 @@
 import { Hono } from 'hono';
-import { exigeLogin, type Usuario } from '../sessao.js';
+import { z } from 'zod';
+import type { RowDataPacket } from 'mysql2';
+import { getPool } from '../db.js';
+import { enviarEmail } from '../email.js';
+import { exigeAdmin, exigeLogin, type Usuario } from '../sessao.js';
 
 export const eu = new Hono<{ Variables: { usuario: Usuario } }>();
 eu.use('*', exigeLogin);
 
 eu.get('/', (c) => c.json({ usuario: c.get('usuario') }));
+
+const perfilSchema = z
+  .object({
+    nome: z.string().trim().min(1, 'Informe seu nome.').max(60, 'O nome pode ter até 60 caracteres.'),
+    lista: z.enum(['protestante', 'catolica'], { message: 'Lista inválida.' }),
+  })
+  .partial()
+  .refine((d) => d.nome !== undefined || d.lista !== undefined, 'Nada para alterar.');
+
+eu.patch('/', async (c) => {
+  const u = c.get('usuario');
+  const r = perfilSchema.safeParse(await c.req.json().catch(() => null));
+  if (!r.success) return c.json({ erro: r.error.issues[0]?.message ?? 'Dados inválidos.' }, 400);
+  const d = r.data;
+  // A lista católica só abre quando o catálogo de 73 livros estiver aprovado.
+  if (d.lista === 'catolica') {
+    const [n] = await getPool().query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM bible_book_lists WHERE lista = 'catolica'");
+    if (Number(n[0]?.n ?? 0) === 0) return c.json({ erro: 'A lista católica ainda não está disponível.' }, 409);
+  }
+  await getPool().query('UPDATE users SET display_name = COALESCE(?, display_name), bible_list = COALESCE(?, bible_list) WHERE id = ?', [
+    d.nome ?? null,
+    d.lista ?? null,
+    u.id,
+  ]);
+  return c.json({ usuario: { ...u, nome: d.nome ?? u.nome, lista: d.lista ?? u.lista } });
+});
+
+// Teste de envio de e-mail, só para admin.
+eu.post('/email-teste', exigeAdmin, async (c) => {
+  const u = c.get('usuario');
+  const ok = await enviarEmail(u.email, 'Teste de e-mail do Eu escrevi', 'Se você está lendo isto, o envio de e-mail está funcionando.');
+  return c.json({ enviado: ok }, ok ? 200 : 502);
+});
