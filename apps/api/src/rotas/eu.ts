@@ -3,6 +3,8 @@ import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2';
 import { getPool } from '../db.js';
 import { enviarEmail } from '../email.js';
+import { horaValida } from '../lembretes-puro.js';
+import { gerarChavesPush } from '../push.js';
 import { recalcularAbertos } from '../ranking.js';
 import { exigeAdmin, exigeLogin, type Usuario } from '../sessao.js';
 
@@ -49,3 +51,34 @@ eu.post('/email-teste', exigeAdmin, async (c) => {
   const ok = await enviarEmail(u.email, 'Teste de e-mail do Eu escrevi', 'Se você está lendo isto, o envio de e-mail está funcionando.');
   return c.json({ enviado: ok }, ok ? 200 : 502);
 });
+
+// ---------- Preferências de aviso ----------
+eu.get('/preferencias', async (c) => {
+  const u = c.get('usuario');
+  const [r] = await getPool().query<RowDataPacket[]>(
+    "SELECT lembrete_ativo, DATE_FORMAT(lembrete_hora, '%H:%i') AS hora, aniversario_email FROM notification_prefs WHERE user_id = ?",
+    [u.id],
+  );
+  const p = r[0];
+  return c.json({ lembreteAtivo: Boolean(p?.lembrete_ativo), lembreteHora: (p?.hora as string | null) ?? '20:00', aniversarioEmail: Boolean(p?.aniversario_email) });
+});
+
+const prefsSchema = z.object({ lembreteAtivo: z.boolean(), lembreteHora: z.string().refine(horaValida, 'Hora inválida.'), aniversarioEmail: z.boolean() }).partial();
+
+eu.put('/preferencias', async (c) => {
+  const u = c.get('usuario');
+  const r = prefsSchema.safeParse(await c.req.json().catch(() => null));
+  if (!r.success) return c.json({ erro: r.error.issues[0]?.message ?? 'Dados inválidos.' }, 400);
+  const d = r.data;
+  await getPool().query(
+    `INSERT INTO notification_prefs (user_id, lembrete_ativo, lembrete_hora, aniversario_email) VALUES (?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE lembrete_ativo = COALESCE(?, lembrete_ativo), lembrete_hora = COALESCE(?, lembrete_hora), aniversario_email = COALESCE(?, aniversario_email)`,
+    [u.id, d.lembreteAtivo ? 1 : 0, d.lembreteHora ?? null, d.aniversarioEmail ? 1 : 0, d.lembreteAtivo === undefined ? null : d.lembreteAtivo ? 1 : 0, d.lembreteHora ?? null, d.aniversarioEmail === undefined ? null : d.aniversarioEmail ? 1 : 0],
+  );
+  // Ligar o lembrete sem horário usa 20:00 (Brasília).
+  await getPool().query("UPDATE notification_prefs SET lembrete_hora = COALESCE(lembrete_hora, '20:00:00'), lembrete_enviado_em = NULL WHERE user_id = ? AND ? = 1", [u.id, d.lembreteAtivo || d.lembreteHora ? 1 : 0]);
+  return c.json({ ok: true });
+});
+
+/** Só admin: gera as chaves do push para colocar nas variáveis de ambiente. Aparecem apenas na tela de quem pediu. */
+eu.post('/gerar-chaves-push', exigeAdmin, (c) => c.json(gerarChavesPush()));

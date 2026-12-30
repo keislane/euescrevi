@@ -320,4 +320,40 @@ export const MIGRACOES: Migracao[] = [
       "UPDATE club_invites i JOIN club_members m ON m.club_id = i.club_id AND m.user_id = i.invitee_id SET i.status = 'usado', i.used_by = i.invitee_id WHERE i.kind = 'direto' AND i.status = 'pendente'",
     ],
   },
+  {
+    id: '009_lembretes_push_e_aniversario',
+    statements: [
+      // Preferências de aviso. Lembrete desligado por padrão; horário em Brasília.
+      `CREATE TABLE IF NOT EXISTS notification_prefs (
+         user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+         lembrete_ativo TINYINT(1) NOT NULL DEFAULT 0,
+         lembrete_hora TIME NULL,
+         lembrete_enviado_em DATE NULL,
+         aniversario_email TINYINT(1) NOT NULL DEFAULT 0,
+         CONSTRAINT fk_nprefs_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // Aparelhos que aceitaram receber push.
+      `CREATE TABLE IF NOT EXISTS push_subscriptions (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         user_id BIGINT UNSIGNED NOT NULL,
+         endpoint TEXT NOT NULL,
+         endpoint_hash CHAR(64) NOT NULL,
+         p256dh VARCHAR(255) NOT NULL,
+         auth VARCHAR(255) NOT NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         UNIQUE KEY uq_push_endpoint (endpoint_hash),
+         KEY ix_push_user (user_id),
+         CONSTRAINT fk_push_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // Tarefas diárias que não podem rodar duas vezes no mesmo dia (ex.: avisos de aniversário).
+      `CREATE TABLE IF NOT EXISTS job_runs (
+         nome VARCHAR(40) NOT NULL,
+         dia DATE NOT NULL,
+         started_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         PRIMARY KEY (nome, dia)
+       ) ${TABELA}`,
+    ],
+  },
 ];

@@ -392,6 +392,12 @@ function Rankings() {
 
 const UsuarioCtx = React.createContext(null);
 
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data && e.data.link) window.dispatchEvent(new CustomEvent('abrir-link', { detail: e.data.link }));
+  });
+}
+
 function Sino() {
   const [dados, setDados] = React.useState(null);
   const [aberto, setAberto] = React.useState(false);
@@ -700,6 +706,105 @@ function Clubes() {
   );
 }
 
+function urlBase64ParaUint8(base64) {
+  const pad = '='.repeat((4 - (base64.length % 4)) % 4);
+  const bruto = atob((base64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...bruto].map((c) => c.charCodeAt(0)));
+}
+
+function Avisos({ usuario }) {
+  const [p, setP] = React.useState(null);
+  const [msg, setMsg] = React.useState('');
+  const [push, setPush] = React.useState({ disponivel: false, ativo: false });
+  const [chaves, setChaves] = React.useState(null);
+
+  React.useEffect(() => {
+    chamar('/eu/preferencias').then((r) => r.ok && setP(r.dados));
+    (async () => {
+      const k = await chamar('/push/chave');
+      const suportado = 'serviceWorker' in navigator && 'PushManager' in window;
+      let ativo = false;
+      if (suportado) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        ativo = Boolean(reg && (await reg.pushManager.getSubscription()));
+      }
+      setPush({ disponivel: suportado && k.ok && k.dados.disponivel, ativo, chave: k.ok ? k.dados.chave : null });
+    })();
+  }, []);
+
+  async function salvar(parcial) {
+    const novo = { ...p, ...parcial };
+    setP(novo);
+    const r = await chamar('/eu/preferencias', { method: 'PUT', body: parcial });
+    setMsg(r.ok ? 'Salvo.' : r.dados.erro || 'Não foi possível salvar.');
+  }
+
+  async function ativarPush() {
+    setMsg('');
+    const permissao = await Notification.requestPermission();
+    if (permissao !== 'granted') return setMsg('Permissão negada. Você pode liberar nas configurações do navegador.');
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ParaUint8(push.chave) });
+    const r = await chamar('/push/inscrever', { method: 'POST', body: sub.toJSON() });
+    if (r.ok) setPush({ ...push, ativo: true });
+    else setMsg(r.dados.erro || 'Não foi possível ativar.');
+  }
+
+  async function desativarPush() {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && (await reg.pushManager.getSubscription());
+    if (sub) {
+      await chamar('/push/cancelar', { method: 'POST', body: { endpoint: sub.endpoint } });
+      await sub.unsubscribe();
+    }
+    setPush({ ...push, ativo: false });
+  }
+
+  async function gerarChaves() {
+    const r = await chamar('/eu/gerar-chaves-push', { method: 'POST' });
+    if (r.ok) setChaves(r.dados);
+  }
+
+  if (!p) return null;
+  return (
+    <section>
+      <h2>Avisos</h2>
+      <p>
+        <label><input type="checkbox" checked={p.lembreteAtivo} onChange={(e) => salvar({ lembreteAtivo: e.target.checked })} /> Lembrete diário de registro (não é enviado se você já registrou o dia)</label>
+        <br />
+        <label>Horário (Brasília){' '}
+          <input type="time" value={p.lembreteHora} onChange={(e) => e.target.value && salvar({ lembreteHora: e.target.value })} />
+        </label>
+      </p>
+      <p>
+        <label><input type="checkbox" checked={p.aniversarioEmail} onChange={(e) => salvar({ aniversarioEmail: e.target.checked })} /> Receber e-mail de aniversário</label>
+      </p>
+      <p>
+        {push.disponivel ? (
+          push.ativo ? <button onClick={desativarPush}>Desativar notificações neste aparelho</button> : <button onClick={ativarPush}>Ativar notificações neste aparelho</button>
+        ) : (
+          <small>Notificações no aparelho indisponíveis aqui (no iPhone, só com o app instalado na tela de início).</small>
+        )}
+      </p>
+      {msg && <p>{msg}</p>}
+      {usuario.papel === 'admin' && !push.chave && (
+        <div>
+          <button onClick={gerarChaves}>Gerar chaves de push (admin)</button>
+          {chaves && (
+            <p style={{ wordBreak: 'break-all' }}>
+              Copie para as variáveis da API e feche esta tela. Não envie a chave privada a ninguém.
+              <br />VAPID_PUBLIC_KEY = <b>{chaves.publicKey}</b>
+              <br />VAPID_PRIVATE_KEY = <b>{chaves.privateKey}</b>
+              <br />VAPID_SUBJECT = <b>mailto:contato@euescrevi.com</b>
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Convites() {
   const [dados, setDados] = React.useState(null);
   const [novo, setNovo] = React.useState(null);
@@ -799,6 +904,7 @@ function App() {
           <Rankings />
           <ClubeAno />
           <Clubes /></UsuarioCtx.Provider>
+          <Avisos usuario={usuario} />
           <Perfil usuario={usuario} aoSalvar={carregar} />
           {usuario.papel === 'admin' && <EmailTeste />}
           <Convites />

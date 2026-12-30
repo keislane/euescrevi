@@ -4,6 +4,7 @@ import { iguaisSemVazar } from '../crypto.js';
 import { ipDe } from '../sessao.js';
 import { permitir } from '../limite.js';
 import { fecharClubes } from '../clubes-fechamento.js';
+import { enviarAniversarios, enviarLembretes } from '../lembretes.js';
 import { fecharEncerrados, recalcularTodos } from '../ranking.js';
 import { log } from '../log.js';
 
@@ -22,8 +23,10 @@ interno.use('*', async (c, next) => {
 interno.post('/cron', async (c) => {
   const fechados = await fecharEncerrados();
   const clubes = await fecharClubes();
-  log.info(`Cron executado (períodos fechados: ${fechados}, clubes encerrados: ${clubes})`);
-  return c.json({ ok: true, fechados, clubes });
+  const lembretes = await enviarLembretes();
+  const aniversarios = await enviarAniversarios();
+  log.info(`Cron executado (períodos: ${fechados}, clubes: ${clubes}, lembretes: ${lembretes}, aniversários: ${aniversarios})`);
+  return c.json({ ok: true, fechados, clubes, lembretes, aniversarios });
 });
 
 /** Preenchimento/conferência dos acumuladores dos períodos abertos (uso manual). */
