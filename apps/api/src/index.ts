@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { secureHeaders } from 'hono/secure-headers';
 import { cfg } from './config.js';
 import { bancoConfigurado, estadoBanco, iniciarBanco } from './db.js';
 import { log } from './log.js';
@@ -27,6 +28,7 @@ import { conferirOrigem } from './sessao.js';
 const app = new Hono();
 
 // Só o app (e o ambiente local) podem chamar a API pelo navegador.
+app.use('*', secureHeaders({ strictTransportSecurity: 'max-age=31536000; includeSubDomains', referrerPolicy: 'no-referrer', crossOriginResourcePolicy: 'cross-origin' }));
 app.use(
   '*',
   cors({
