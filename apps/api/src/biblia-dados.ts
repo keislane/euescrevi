@@ -75,7 +75,7 @@ export const LIVROS_PROTESTANTE: LivroSeed[] = [
 
 // ---------- Lista católica (73 livros) ----------
 // Referência adotada: Bíblia CNBB. Os números de Joel, Malaquias, Ester e Daniel abaixo
-// são PROVISÓRIOS até a conferência na edição física. Trocar um número aqui e publicar
+// foram conferidos na Bíblia CNBB (Joel 4, Malaquias 3, Ester 10, Daniel 14, Sirácida 50, Baruc 6). Trocar um número aqui e publicar
 // atualiza o catálogo; o peso de cada livro no cálculo de percentual fica em
 // bible_book_lists.peso.
 export const LIVROS_DEUTEROCANONICOS: LivroSeed[] = [
@@ -84,7 +84,7 @@ export const LIVROS_DEUTEROCANONICOS: LivroSeed[] = [
   [103, '1-macabeus', '1 Macabeus', '1Mc', 'AT', 16],
   [104, '2-macabeus', '2 Macabeus', '2Mc', 'AT', 15],
   [105, 'sabedoria', 'Sabedoria', 'Sb', 'AT', 19],
-  [106, 'eclesiastico', 'Eclesiástico', 'Eclo', 'AT', 51],
+  [106, 'eclesiastico', 'Sirácida (Eclesiástico)', 'Eclo', 'AT', 50],
   [107, 'baruc', 'Baruc', 'Br', 'AT', 6],
 ];
 

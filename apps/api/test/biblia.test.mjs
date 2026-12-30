@@ -48,7 +48,7 @@ test('lista católica: capítulos ajustados e total', () => {
   assert.equal(cap('malaquias'), 3);
   assert.equal(cap('daniel'), 14);
   assert.equal(cap('ester'), 10);
-  assert.equal(cap('eclesiastico'), 51);
+  assert.equal(cap('eclesiastico'), 50);
   assert.equal(cap('salmos'), 150);
-  assert.equal(l.reduce((s, x) => s + x[2], 0), 1328);
+  assert.equal(l.reduce((s, x) => s + x[2], 0), 1327);
 });

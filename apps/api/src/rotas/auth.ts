@@ -157,7 +157,7 @@ auth.post('/sair', async (c) => {
 
 // ---------- Recuperação de senha ----------
 const esqueciSchema = z.object({ email: z.string().trim().toLowerCase().email().max(190) });
-const MSG_ESQUECI = 'Se esse e-mail tiver conta, você vai receber as instruções em instantes.';
+const MSG_ESQUECI = 'Se esse e-mail tiver conta, você vai receber as instruções em instantes. Se não chegar, confira também a caixa de spam e o lixo eletrônico.';
 
 auth.post('/esqueci', async (c) => {
   const r = esqueciSchema.safeParse(await c.req.json().catch(() => null));
