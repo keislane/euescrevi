@@ -927,6 +927,231 @@ function PainelMissoes() {
   );
 }
 
+const ROTULO_CAT = { livros: 'Livros', musicas: 'Músicas', filmes: 'Vale a pena ver' };
+
+function PreviaPublica() {
+  const [cat, setCat] = React.useState(null);
+  const [obras, setObras] = React.useState([]);
+  async function abrir(c) {
+    if (cat === c) return setCat(null);
+    setCat(c);
+    const r = await chamar(`/publico/descobrir/previa/${c}`);
+    setObras(r.ok ? r.dados.obras : []);
+  }
+  return (
+    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+      <h2>Descobrir</h2>
+      {Object.entries(ROTULO_CAT).map(([c, nome]) => (
+        <div key={c}>
+          <button onClick={() => abrir(c)}>{nome}</button>
+          {cat === c && (
+            <div>
+              {obras.length === 0 && <p>Ainda sem recomendações.</p>}
+              {obras.map((o, i) => <p key={i}><strong>{o.titulo}</strong>{o.autor ? ` — ${o.autor}` : ''} · {o.ups} UPs · {o.comentarios} comentários</p>)}
+              <p><em>Para ver mais, entre ou peça um convite.</em></p>
+            </div>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function BuscaObra({ categoria, rotuloAcao, aoEscolher, aoPedir }) {
+  const [q, setQ] = React.useState('');
+  const [res, setRes] = React.useState(null);
+  const [msg, setMsg] = React.useState('');
+  async function buscar(e) {
+    e?.preventDefault();
+    setMsg('');
+    const r = await chamar(`/descobrir/buscar?categoria=${categoria}&q=${encodeURIComponent(q)}`);
+    if (r.ok) setRes(r.dados.obras); else { setRes(null); setMsg(r.dados.erro || 'Erro.'); }
+  }
+  return (
+    <div>
+      <form onSubmit={buscar}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar obra…" /> <button>Buscar</button>
+      </form>
+      {msg && <p style={estilo.erro}>{msg}</p>}
+      {res && res.length === 0 && <p>Nada encontrado.</p>}
+      {res && res.map((o) => (
+        <p key={o.fonteId}>{o.titulo}{o.autor ? ` — ${o.autor}` : ''}{o.ano ? ` (${o.ano})` : ''} {rotuloAcao.map(([rot, fn]) => <button key={rot} onClick={() => fn(o)}>{rot}</button>)}</p>
+      ))}
+      {res && aoPedir && <p><button onClick={aoPedir}>Não encontrou o que procurava?</button></p>}
+    </div>
+  );
+}
+
+function Descobrir() {
+  const [aberto, setAberto] = React.useState(false);
+  const [cat, setCat] = React.useState('livros');
+  const [obras, setObras] = React.useState([]);
+  const [det, setDet] = React.useState(null);
+  const [texto, setTexto] = React.useState('');
+  const [msg, setMsg] = React.useState('');
+  const carregar = React.useCallback(async () => {
+    const r = await chamar(`/descobrir/categoria/${cat}`);
+    if (r.ok) setObras(r.dados.obras);
+  }, [cat]);
+  React.useEffect(() => { if (aberto) { carregar(); setDet(null); } }, [aberto, carregar]);
+  if (!aberto) return <p><button onClick={() => setAberto(true)}>Descobrir</button></p>;
+
+  async function abrirObra(id) {
+    const r = await chamar(`/descobrir/obras/${id}`);
+    if (r.ok) { setDet(r.dados); setTexto(''); }
+  }
+  async function recomendar(o) {
+    const r = await chamar('/descobrir/recomendar', { method: 'POST', body: { ref: o.ref } });
+    if (!r.ok) return setMsg(r.dados.erro || 'Erro.');
+    setMsg(r.dados.existente ? 'Esta obra já estava recomendada. Você pode dar UP, comentar ou dizer "Eu também recomendo".' : 'Recomendação publicada!');
+    await carregar();
+    abrirObra(r.dados.id);
+  }
+  async function pedir() {
+    const t = window.prompt('Qual obra você procurava? (título e autor)');
+    if (!t) return;
+    const r = await chamar('/descobrir/pedidos', { method: 'POST', body: { categoria: cat, texto: t } });
+    setMsg(r.ok ? 'Pedido enviado à administração.' : r.dados.erro || 'Erro.');
+  }
+  async function up(id) { await chamar(`/descobrir/obras/${id}/up`, { method: 'POST' }); await carregar(); if (det) abrirObra(id); }
+  async function tambem(id) {
+    const t = window.prompt('Eu também recomendo porque… (opcional)') ?? null;
+    if (t === null) return;
+    await chamar(`/descobrir/obras/${id}/recomendo`, { method: 'PUT', body: { texto: t } });
+    abrirObra(id);
+  }
+  async function comentar(id) {
+    const r = await chamar(`/descobrir/obras/${id}/comentarios`, { method: 'POST', body: { texto } });
+    if (r.ok) { setTexto(''); abrirObra(id); carregar(); } else setMsg(r.dados.erro || 'Erro.');
+  }
+  async function estante(id, colecao) {
+    const r = await chamar(`/estante/de-obra/${id}`, { method: 'POST', body: { colecao } });
+    setMsg(r.ok ? 'Guardado na sua estante.' : r.dados.erro || 'Erro.');
+  }
+
+  return (
+    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+      <h2>Descobrir</h2>
+      <p>{Object.entries(ROTULO_CAT).map(([c, n]) => <button key={c} disabled={c === cat} onClick={() => setCat(c)}>{n}</button>)}</p>
+      <h3>Recomendar</h3>
+      <BuscaObra categoria={cat} rotuloAcao={[['Recomendar', recomendar]]} aoPedir={pedir} />
+      {msg && <p>{msg}</p>}
+      <h3>Mais recomendados</h3>
+      {obras.length === 0 && <p>Ainda sem recomendações.</p>}
+      {obras.map((o) => (
+        <p key={o.id}>
+          <strong>{o.titulo}</strong>{o.autor ? ` — ${o.autor}` : ''}{o.ano ? ` (${o.ano})` : ''} · {o.ups} UPs · {o.comentarios} comentários{' '}
+          <button onClick={() => up(o.id)}>{o.euUp ? 'Tirar UP' : 'UP'}</button> <button onClick={() => abrirObra(o.id)}>Abrir</button>
+        </p>
+      ))}
+      {det && (
+        <div style={{ borderTop: '1px solid #ccc', marginTop: 8, paddingTop: 8 }}>
+          <h3>{det.obra.titulo}</h3>
+          <p>Recomendada por {det.obra.recomendadaPor ?? 'alguém'} · {det.obra.ups} UPs</p>
+          {det.recomendacoes.map((r, i) => <p key={i}>👍 {r.nome}{r.texto ? `: ${r.texto}` : ''}</p>)}
+          <p>
+            <button onClick={() => tambem(det.obra.id)}>Eu também recomendo</button>{' '}
+            <button onClick={() => estante(det.obra.id, 'quero')}>Quero (estante)</button>{' '}
+            <button onClick={() => estante(det.obra.id, 'feito')}>Já fiz (estante)</button>
+          </p>
+          <h4>Comentários</h4>
+          {det.comentarios.map((k) => <p key={k.id}><strong>{k.nome}</strong>: {k.texto}{k.meu && <> <button onClick={async () => { await chamar(`/descobrir/comentarios/${k.id}`, { method: 'DELETE' }); abrirObra(det.obra.id); carregar(); }}>Apagar</button></>}</p>)}
+          <input value={texto} maxLength={600} onChange={(e) => setTexto(e.target.value)} placeholder="Comentar…" /> <button onClick={() => comentar(det.obra.id)}>Enviar</button>
+        </div>
+      )}
+      <p style={{ fontSize: 12, color: '#777' }}>
+        Dados de livros: Open Library. Músicas: MusicBrainz. Filmes e séries: este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
+      </p>
+    </section>
+  );
+}
+
+function Estante() {
+  const [aberto, setAberto] = React.useState(false);
+  const [cat, setCat] = React.useState('livros');
+  const [dados, setDados] = React.useState(null);
+  const [msg, setMsg] = React.useState('');
+  const carregar = React.useCallback(async () => { const r = await chamar(`/estante/${cat}`); if (r.ok) setDados(r.dados); }, [cat]);
+  React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
+  if (!aberto) return <p><button onClick={() => setAberto(true)}>Na sua estante</button></p>;
+  async function guardar(o, colecao) {
+    const r = await chamar('/estante', { method: 'POST', body: { ref: o.ref, colecao } });
+    setMsg(r.ok ? 'Guardado.' : r.dados.erro || 'Erro.');
+    carregar();
+  }
+  return (
+    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+      <h2>Na sua estante</h2>
+      <p>{[['livros', 'Livros'], ['filmes', 'Filmes'], ['musicas', 'Músicas']].map(([c, n]) => <button key={c} disabled={c === cat} onClick={() => setCat(c)}>{n}</button>)}</p>
+      <BuscaObra categoria={cat} rotuloAcao={[['Já fiz', (o) => guardar(o, 'feito')], ['Quero', (o) => guardar(o, 'quero')]]} />
+      {msg && <p>{msg}</p>}
+      {dados && dados.colecoes.map((col) => (
+        <div key={col.chave}>
+          <h3>{col.nome} ({col.itens.length})</h3>
+          {col.itens.map((i) => (
+            <p key={i.id}>{i.titulo}{i.autor ? ` — ${i.autor}` : ''}{i.ano ? ` (${i.ano})` : ''}{' '}
+              <button onClick={async () => { await chamar(`/estante/item/${i.id}`, { method: 'PUT', body: { colecao: col.chave === 'feito' ? 'quero' : 'feito' } }); carregar(); }}>Mover</button>{' '}
+              <button onClick={async () => { await chamar(`/estante/item/${i.id}`, { method: 'DELETE' }); carregar(); }}>Remover</button></p>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function PainelDescobrir() {
+  const [aberto, setAberto] = React.useState(false);
+  const [obras, setObras] = React.useState([]);
+  const [pedidos, setPedidos] = React.useState([]);
+  const [com, setCom] = React.useState(null);
+  const [escolhendo, setEscolhendo] = React.useState(null);
+  const [msg, setMsg] = React.useState('');
+  const carregar = React.useCallback(async () => {
+    const [o, p] = await Promise.all([chamar('/admin/descobrir/obras'), chamar('/admin/descobrir/pedidos')]);
+    if (o.ok) setObras(o.dados.obras);
+    if (p.ok) setPedidos(p.dados.pedidos);
+  }, []);
+  React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
+  if (!aberto) return <p><button onClick={() => setAberto(true)}>Abrir moderação do Descobrir (admin)</button></p>;
+  return (
+    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+      <h2>Descobrir (admin)</h2>
+      <h3>Pedidos de obras ({pedidos.length})</h3>
+      {pedidos.map((p) => (
+        <div key={p.id}>
+          <p>[{p.categoria}] {p.texto} — {p.nome} (@{p.username}){' '}
+            <button onClick={() => setEscolhendo(escolhendo === p.id ? null : p.id)}>Buscar e incluir</button>{' '}
+            <button onClick={async () => { await chamar(`/admin/descobrir/pedidos/${p.id}/recusar`, { method: 'POST' }); carregar(); }}>Recusar</button></p>
+          {escolhendo === p.id && <BuscaObra categoria={p.categoria} rotuloAcao={[['Incluir', async (o) => {
+            const r = await chamar(`/admin/descobrir/pedidos/${p.id}/incluir`, { method: 'POST', body: { ref: o.ref } });
+            setMsg(r.ok ? 'Incluída.' : r.dados.erro || 'Erro.'); setEscolhendo(null); carregar();
+          }]]} />}
+        </div>
+      ))}
+      {msg && <p>{msg}</p>}
+      <h3>Obras</h3>
+      {obras.map((o) => (
+        <p key={o.id} style={{ opacity: o.oculta ? 0.5 : 1 }}>
+          [{o.categoria}] {o.titulo}{o.autor ? ` — ${o.autor}` : ''} · por {o.quem ?? '—'} · {o.comentarios} coment.{' '}
+          <button onClick={async () => { await chamar(`/admin/descobrir/obras/${o.id}/oculta`, { method: 'PUT', body: { oculta: !o.oculta } }); carregar(); }}>{o.oculta ? 'Mostrar' : 'Ocultar'}</button>{' '}
+          <button onClick={async () => { const r = await chamar(`/admin/descobrir/obras/${o.id}/comentarios`); setCom({ obra: o.id, lista: r.dados.comentarios || [] }); }}>Comentários</button>{' '}
+          <button onClick={async () => { if (window.confirm('Remover de vez?')) { await chamar(`/admin/descobrir/obras/${o.id}`, { method: 'DELETE' }); carregar(); } }}>Remover</button>
+        </p>
+      ))}
+      {com && (
+        <div>
+          <h4>Comentários</h4>
+          {com.lista.length === 0 && <p>Nenhum.</p>}
+          {com.lista.map((k) => (
+            <p key={k.id} style={{ opacity: k.oculto ? 0.5 : 1 }}><strong>{k.nome}</strong>: {k.texto}{' '}
+              <button onClick={async () => { await chamar(`/admin/descobrir/comentarios/${k.id}/oculto`, { method: 'PUT', body: { oculto: !k.oculto } }); const r = await chamar(`/admin/descobrir/obras/${com.obra}/comentarios`); setCom({ obra: com.obra, lista: r.dados.comentarios }); }}>{k.oculto ? 'Mostrar' : 'Ocultar'}</button></p>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function PainelBlog() {
   const [aberto, setAberto] = React.useState(false);
   const [artigos, setArtigos] = React.useState([]);
@@ -1120,6 +1345,7 @@ function App() {
           ) : (
             <Cadastro aoEntrar={carregar} />
           )}
+          <PreviaPublica />
         </>
       )}
       {usuario && (
@@ -1132,12 +1358,15 @@ function App() {
           <ClubeAno />
           <Clubes />
           <Missoes />
-          <OQueLer /></UsuarioCtx.Provider>
+          <OQueLer />
+          <Descobrir />
+          <Estante /></UsuarioCtx.Provider>
           <Avisos usuario={usuario} />
           <Perfil usuario={usuario} aoSalvar={carregar} />
           {usuario.papel === 'admin' && <EmailTeste />}
           {usuario.papel === 'admin' && <PainelBlog />}
           {usuario.papel === 'admin' && <PainelMissoes />}
+          {usuario.papel === 'admin' && <PainelDescobrir />}
           <Convites />
         </>
       )}

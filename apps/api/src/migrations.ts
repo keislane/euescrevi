@@ -435,4 +435,89 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '012_descobrir_estante',
+    statements: [
+      // Uma recomendação por obra. created_by = quem recomendou primeiro (ou pediu a inclusão).
+      `CREATE TABLE IF NOT EXISTS works (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         categoria ENUM('livros','musicas','filmes') NOT NULL,
+         fonte VARCHAR(20) NOT NULL,
+         fonte_id VARCHAR(100) NOT NULL,
+         chave VARCHAR(255) NOT NULL,
+         titulo VARCHAR(250) NOT NULL,
+         autor VARCHAR(250) NULL,
+         ano SMALLINT UNSIGNED NULL,
+         oculta TINYINT(1) NOT NULL DEFAULT 0,
+         created_by BIGINT UNSIGNED NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         UNIQUE KEY ux_work_fonte (categoria, fonte, fonte_id),
+         UNIQUE KEY ux_work_chave (categoria, chave),
+         KEY ix_work_cat (categoria, oculta),
+         CONSTRAINT fk_work_user FOREIGN KEY (created_by) REFERENCES users (id) ON DELETE SET NULL
+       ) ${TABELA}`,
+
+      // "Eu também recomendo porque…" (o texto é opcional).
+      `CREATE TABLE IF NOT EXISTS work_endorsements (
+         work_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         texto VARCHAR(500) NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         PRIMARY KEY (work_id, user_id),
+         CONSTRAINT fk_we_work FOREIGN KEY (work_id) REFERENCES works (id) ON DELETE CASCADE,
+         CONSTRAINT fk_we_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      `CREATE TABLE IF NOT EXISTS work_ups (
+         work_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         PRIMARY KEY (work_id, user_id),
+         CONSTRAINT fk_wu_work FOREIGN KEY (work_id) REFERENCES works (id) ON DELETE CASCADE,
+         CONSTRAINT fk_wu_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      `CREATE TABLE IF NOT EXISTS work_comments (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         work_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         texto VARCHAR(600) NOT NULL,
+         oculto TINYINT(1) NOT NULL DEFAULT 0,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         KEY ix_wc_work (work_id, oculto, id),
+         CONSTRAINT fk_wc_work FOREIGN KEY (work_id) REFERENCES works (id) ON DELETE CASCADE,
+         CONSTRAINT fk_wc_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // "Não encontrou o que procurava?"
+      `CREATE TABLE IF NOT EXISTS work_requests (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         user_id BIGINT UNSIGNED NOT NULL,
+         categoria ENUM('livros','musicas','filmes') NOT NULL,
+         texto VARCHAR(300) NOT NULL,
+         status ENUM('pendente','atendido','recusado') NOT NULL DEFAULT 'pendente',
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         KEY ix_wr_status (status, id),
+         CONSTRAINT fk_wr_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+
+      // Estante pessoal: guarda os dados da obra (não depende de ela ter sido recomendada).
+      `CREATE TABLE IF NOT EXISTS shelf_items (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         user_id BIGINT UNSIGNED NOT NULL,
+         categoria ENUM('livros','musicas','filmes') NOT NULL,
+         colecao ENUM('feito','quero') NOT NULL,
+         fonte VARCHAR(20) NOT NULL,
+         fonte_id VARCHAR(100) NOT NULL,
+         chave VARCHAR(255) NOT NULL,
+         titulo VARCHAR(250) NOT NULL,
+         autor VARCHAR(250) NULL,
+         ano SMALLINT UNSIGNED NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         UNIQUE KEY ux_shelf (user_id, categoria, chave),
+         KEY ix_shelf_list (user_id, categoria, colecao, id),
+         CONSTRAINT fk_shelf_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+    ],
+  },
 ];
