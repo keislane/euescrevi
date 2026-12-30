@@ -184,9 +184,14 @@ function Perfil({ usuario, aoSalvar }) {
         Lista bíblica
         <select style={estilo.campo} value={lista} onChange={(e) => setLista(e.target.value)}>
           <option value="protestante">Protestante (66 livros)</option>
-          <option value="catolica" disabled>Católica (73 livros), em breve</option>
+          <option value="catolica">Católica (73 livros)</option>
         </select>
       </label>
+      {lista === 'catolica' && (
+        <p>
+          Aviso: a divisão em capítulos de Joel, Malaquias, Ester e Daniel varia entre as edições da Bíblia. Usamos a CNBB como referência e esses livros têm peso menor no percentual. Se a sua edição for diferente, conclua o livro mesmo assim.
+        </p>
+      )}
       {msg && <p>{msg}</p>}
       <button style={estilo.botao}>Salvar</button>
     </form>

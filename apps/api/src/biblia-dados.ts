@@ -72,3 +72,50 @@ export const LIVROS_PROTESTANTE: LivroSeed[] = [
   [65, 'judas', 'Judas', 'Jd', 'NT', 1],
   [66, 'apocalipse', 'Apocalipse', 'Ap', 'NT', 22],
 ];
+
+// ---------- Lista católica (73 livros) ----------
+// Referência adotada: Bíblia CNBB. Os números de Joel, Malaquias, Ester e Daniel abaixo
+// são PROVISÓRIOS até a conferência na edição física. Trocar um número aqui e publicar
+// atualiza o catálogo; o peso de cada livro no cálculo de percentual fica em
+// bible_book_lists.peso.
+export const LIVROS_DEUTEROCANONICOS: LivroSeed[] = [
+  [101, 'tobias', 'Tobias', 'Tb', 'AT', 14],
+  [102, 'judite', 'Judite', 'Jt', 'AT', 16],
+  [103, '1-macabeus', '1 Macabeus', '1Mc', 'AT', 16],
+  [104, '2-macabeus', '2 Macabeus', '2Mc', 'AT', 15],
+  [105, 'sabedoria', 'Sabedoria', 'Sb', 'AT', 19],
+  [106, 'eclesiastico', 'Eclesiástico', 'Eclo', 'AT', 51],
+  [107, 'baruc', 'Baruc', 'Br', 'AT', 6],
+];
+
+/** Livros com divisão em capítulos variável entre edições: entram com peso reduzido no percentual. */
+export const LIVROS_VARIAVEIS: Record<string, number> = { joel: 0.5, malaquias: 0.5, ester: 0.5, daniel: 0.5 };
+
+/** Livros cuja divisão em capítulos difere da lista protestante. */
+export const CAPITULOS_CATOLICA: Record<string, number> = {
+  joel: 4,
+  malaquias: 3,
+  ester: 10,
+  daniel: 14,
+};
+
+const ORDEM_AT_CATOLICA = [
+  'genesis', 'exodo', 'levitico', 'numeros', 'deuteronomio', 'josue', 'juizes', 'rute',
+  '1-samuel', '2-samuel', '1-reis', '2-reis', '1-cronicas', '2-cronicas', 'esdras', 'neemias',
+  'tobias', 'judite', 'ester', '1-macabeus', '2-macabeus', 'jo', 'salmos', 'proverbios',
+  'eclesiastes', 'canticos', 'sabedoria', 'eclesiastico', 'isaias', 'jeremias', 'lamentacoes',
+  'baruc', 'ezequiel', 'daniel', 'oseias', 'joel', 'amos', 'obadias', 'jonas', 'miqueias',
+  'naum', 'habacuque', 'sofonias', 'ageu', 'zacarias', 'malaquias',
+];
+
+/** [id, ordem, capítulos] da lista católica, na ordem da Bíblia católica. */
+export function listaCatolica(): Array<[number, number, number]> {
+  const todos = [...LIVROS_PROTESTANTE, ...LIVROS_DEUTEROCANONICOS];
+  const por = new Map(todos.map((l) => [l[1], l]));
+  const nt = LIVROS_PROTESTANTE.filter((l) => l[4] === 'NT').map((l) => l[1]);
+  return [...ORDEM_AT_CATOLICA, ...nt].map((slug, i) => {
+    const l = por.get(slug);
+    if (!l) throw new Error(`Livro desconhecido no catálogo: ${slug}`);
+    return [l[0], i + 1, CAPITULOS_CATOLICA[slug] ?? l[5]];
+  });
+}

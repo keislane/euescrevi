@@ -8,7 +8,7 @@ biblia.get('/livros', async (c) => {
   const lista = c.req.query('lista') ?? 'protestante';
   if (lista !== 'protestante' && lista !== 'catolica') return c.json({ erro: 'Lista inválida.' }, 400);
   const [linhas] = await getPool().query<RowDataPacket[]>(
-    `SELECT b.id, b.slug, b.nome, b.abreviacao, b.testamento, l.capitulos
+    `SELECT b.id, b.slug, b.nome, b.abreviacao, b.testamento, l.capitulos, l.peso
        FROM bible_book_lists l JOIN bible_books b ON b.id = l.book_id
       WHERE l.lista = ? ORDER BY l.ordem`,
     [lista],
@@ -22,6 +22,7 @@ biblia.get('/livros', async (c) => {
       abreviacao: l.abreviacao,
       testamento: l.testamento,
       capitulos: Number(l.capitulos),
+      peso: Number(l.peso),
     })),
   });
 });

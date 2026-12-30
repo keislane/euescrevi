@@ -131,4 +131,11 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '003_peso_dos_livros',
+    statements: [
+      // Peso de cada livro no cálculo de percentual. 1.00 = peso normal.
+      'ALTER TABLE bible_book_lists ADD COLUMN peso DECIMAL(4,2) NOT NULL DEFAULT 1.00',
+    ],
+  },
 ];

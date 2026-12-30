@@ -26,3 +26,29 @@ test('catálogo: livros conhecidos', () => {
   assert.equal(por('apocalipse')[5], 22);
   assert.equal(LIVROS_PROTESTANTE[0][2], 'Gênesis');
 });
+
+import { listaCatolica, LIVROS_DEUTEROCANONICOS } from '../dist/biblia-dados.js';
+
+test('lista católica: 73 livros, ordem 1..73, sem repetição', () => {
+  const l = listaCatolica();
+  assert.equal(l.length, 73);
+  assert.deepEqual(l.map((x) => x[1]), Array.from({ length: 73 }, (_, i) => i + 1));
+  assert.equal(new Set(l.map((x) => x[0])).size, 73);
+  assert.equal(LIVROS_DEUTEROCANONICOS.length, 7);
+});
+
+test('lista católica: capítulos ajustados e total', () => {
+  const l = listaCatolica();
+  const cap = (slug) => {
+    const todos = [...LIVROS_PROTESTANTE, ...LIVROS_DEUTEROCANONICOS];
+    const id = todos.find((x) => x[1] === slug)[0];
+    return l.find((x) => x[0] === id)[2];
+  };
+  assert.equal(cap('joel'), 4);
+  assert.equal(cap('malaquias'), 3);
+  assert.equal(cap('daniel'), 14);
+  assert.equal(cap('ester'), 10);
+  assert.equal(cap('eclesiastico'), 51);
+  assert.equal(cap('salmos'), 150);
+  assert.equal(l.reduce((s, x) => s + x[2], 0), 1328);
+});
