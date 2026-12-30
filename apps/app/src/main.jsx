@@ -1,21 +1,168 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 
+// Tela PROVISÓRIA, só para testar cadastro, login e convites.
+// O visual definitivo vem do design da Eu escrevi.
 const API = import.meta.env.VITE_API_URL || 'https://api.euescrevi.com';
 
-function App() {
-  const [api, setApi] = React.useState('consultando a API…');
-  React.useEffect(() => {
-    fetch(API + '/')
-      .then((r) => r.json())
-      .then((d) => setApi(d.mensagem))
-      .catch(() => setApi('API ainda não respondeu'));
-  }, []);
+async function chamar(caminho, opcoes = {}) {
+  const r = await fetch(API + caminho, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    ...opcoes,
+    body: opcoes.body ? JSON.stringify(opcoes.body) : undefined,
+  });
+  const dados = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, dados };
+}
+
+const estilo = {
+  pagina: { fontFamily: 'system-ui, sans-serif', maxWidth: 420, margin: '0 auto', padding: 24 },
+  campo: { display: 'block', width: '100%', boxSizing: 'border-box', padding: 10, margin: '6px 0 14px', fontSize: 16 },
+  botao: { padding: '10px 16px', fontSize: 16, cursor: 'pointer' },
+  erro: { color: '#b3261e' },
+};
+
+function Campo({ rotulo, ...props }) {
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: 24 }}>
+    <label>
+      {rotulo}
+      <input style={estilo.campo} {...props} />
+    </label>
+  );
+}
+
+function Entrar({ aoEntrar }) {
+  const [login, setLogin] = React.useState('');
+  const [senha, setSenha] = React.useState('');
+  const [erro, setErro] = React.useState('');
+  async function enviar(e) {
+    e.preventDefault();
+    setErro('');
+    const r = await chamar('/auth/entrar', { method: 'POST', body: { login, senha } });
+    if (r.ok) aoEntrar();
+    else setErro(r.dados.erro || 'Não foi possível entrar.');
+  }
+  return (
+    <form onSubmit={enviar}>
+      <Campo rotulo="E-mail ou @usuário" value={login} onChange={(e) => setLogin(e.target.value)} />
+      <Campo rotulo="Senha" type="password" value={senha} onChange={(e) => setSenha(e.target.value)} />
+      {erro && <p style={estilo.erro}>{erro}</p>}
+      <button style={estilo.botao}>Entrar</button>
+    </form>
+  );
+}
+
+function Cadastro({ aoEntrar }) {
+  const codigoDaUrl = new URLSearchParams(location.search).get('convite') || '';
+  const [f, setF] = React.useState({ codigo: codigoDaUrl, username: '', nome: '', email: '', senha: '', nascimento: '', maiorDeIdade: false });
+  const [erro, setErro] = React.useState('');
+  const muda = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  async function enviar(e) {
+    e.preventDefault();
+    setErro('');
+    const r = await chamar('/auth/cadastro', { method: 'POST', body: f });
+    if (r.ok) {
+      history.replaceState(null, '', '/');
+      aoEntrar();
+    } else setErro(r.dados.erro || 'Não foi possível criar a conta.');
+  }
+  return (
+    <form onSubmit={enviar}>
+      <Campo rotulo="Código do convite" value={f.codigo} onChange={muda('codigo')} />
+      <Campo rotulo="@usuário" value={f.username} onChange={muda('username')} />
+      <Campo rotulo="Nome" value={f.nome} onChange={muda('nome')} />
+      <Campo rotulo="E-mail" type="email" value={f.email} onChange={muda('email')} />
+      <Campo rotulo="Senha (mínimo 10 caracteres)" type="password" value={f.senha} onChange={muda('senha')} />
+      <Campo rotulo="Data de nascimento" type="date" value={f.nascimento} onChange={muda('nascimento')} />
+      <label style={{ display: 'block', margin: '0 0 14px' }}>
+        <input type="checkbox" checked={f.maiorDeIdade} onChange={muda('maiorDeIdade')} /> Tenho 18 anos ou mais
+      </label>
+      {erro && <p style={estilo.erro}>{erro}</p>}
+      <button style={estilo.botao}>Criar conta</button>
+    </form>
+  );
+}
+
+function Convites() {
+  const [dados, setDados] = React.useState(null);
+  const [novo, setNovo] = React.useState(null);
+  const [erro, setErro] = React.useState('');
+  const carregar = React.useCallback(async () => {
+    const r = await chamar('/convites');
+    if (r.ok) setDados(r.dados);
+  }, []);
+  React.useEffect(() => { carregar(); }, [carregar]);
+  async function gerar() {
+    setErro('');
+    const r = await chamar('/convites', { method: 'POST' });
+    if (r.ok) setNovo(r.dados);
+    else setErro(r.dados.erro || 'Não foi possível gerar o convite.');
+    carregar();
+  }
+  async function revogar(id) {
+    await chamar(`/convites/${id}/revogar`, { method: 'POST' });
+    carregar();
+  }
+  if (!dados) return <p>Carregando convites…</p>;
+  return (
+    <section>
+      <h2>Convites</h2>
+      <p>{dados.cota ? `Você tem ${dados.cota.livres} de ${dados.cota.total} convites livres.` : 'Convites sem limite (admin).'}</p>
+      <button style={estilo.botao} onClick={gerar}>Gerar convite</button>
+      {erro && <p style={estilo.erro}>{erro}</p>}
+      {novo && (
+        <p>
+          Copie agora, o código não aparece de novo:<br />
+          <input style={estilo.campo} readOnly value={novo.link} onFocus={(e) => e.target.select()} />
+        </p>
+      )}
+      <ul>
+        {dados.convites.map((c) => (
+          <li key={c.id}>
+            #{c.id}: {c.status}{c.usadoPor ? ` (@${c.usadoPor})` : ''}{' '}
+            {c.status === 'pendente' && <button onClick={() => revogar(c.id)}>revogar</button>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function App() {
+  const [usuario, setUsuario] = React.useState(undefined);
+  const [aba, setAba] = React.useState(new URLSearchParams(location.search).get('convite') ? 'cadastro' : 'entrar');
+  const carregar = React.useCallback(async () => {
+    const r = await chamar('/eu');
+    setUsuario(r.ok ? r.dados.usuario : r.status === 401 ? null : false);
+  }, []);
+  React.useEffect(() => { carregar(); }, [carregar]);
+  async function sair() {
+    await chamar('/auth/sair', { method: 'POST' });
+    setUsuario(null);
+  }
+  return (
+    <main style={estilo.pagina}>
       <h1>Eu escrevi</h1>
-      <p>App (olá mundo).</p>
-      <p>Resposta da API: {api}</p>
+      <p style={{ color: '#666' }}>Tela provisória de testes.</p>
+      {usuario === undefined && <p>Carregando…</p>}
+      {usuario === false && <p style={estilo.erro}>A API não respondeu. Tente de novo em instantes.</p>}
+      {usuario === null && (
+        <>
+          <p>
+            <button onClick={() => setAba('entrar')} disabled={aba === 'entrar'}>Entrar</button>{' '}
+            <button onClick={() => setAba('cadastro')} disabled={aba === 'cadastro'}>Criar conta</button>
+          </p>
+          {aba === 'entrar' ? <Entrar aoEntrar={carregar} /> : <Cadastro aoEntrar={carregar} />}
+        </>
+      )}
+      {usuario && (
+        <>
+          <p>Olá, <strong>{usuario.nome}</strong> (@{usuario.username}){usuario.papel === 'admin' ? ' · admin' : ''}.</p>
+          <p><button style={estilo.botao} onClick={sair}>Sair</button></p>
+          <Convites />
+        </>
+      )}
     </main>
   );
 }
