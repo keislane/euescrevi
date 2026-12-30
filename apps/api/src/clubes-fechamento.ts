@@ -32,7 +32,7 @@ export async function fecharClubes(): Promise<number> {
       await conn.commit();
       n++;
       for (const r of ranking) {
-        await notificar(r.item.id, 'clube_encerrado', `O clube "${clube.nome}" terminou`, `Sua posição final: ${r.posicao}º.`, `/clubes/${clube.id}`);
+        await notificar(r.item.id, 'clube_encerrado', `O clube "${clube.nome}" chegou ao fim`, `Você terminou em ${r.posicao}º lugar. Obrigada por ler junto!`, `/clubes/${clube.id}`);
       }
       log.info(`Clube encerrado: ${clube.id}`);
     } catch (e) {

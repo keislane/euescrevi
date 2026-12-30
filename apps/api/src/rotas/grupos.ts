@@ -279,7 +279,7 @@ grupos.post('/:id{[0-9]+}/solicitar', async (c) => {
     [clube.id, u.id],
   );
   const gestores = (await membrosDoClube(clube.id)).filter((m) => ehGestor(m.papel));
-  for (const g of gestores) await notificar(g.id, 'clube_pedido', `Novo pedido no clube "${clube.nome}"`, `${u.nome} quer participar.`, `/clubes/${clube.id}`);
+  for (const g of gestores) await notificar(g.id, 'clube_pedido', `Alguém quer entrar no clube "${clube.nome}"`, `${u.nome} pediu para participar.`, `/clubes/${clube.id}`);
   return c.json({ ok: true });
 });
 
@@ -306,9 +306,9 @@ async function decidirPedido(clubId: number, gestor: Usuario, userId: number, ac
   if (aceitar) {
     await getPool().query("INSERT IGNORE INTO club_members (club_id, user_id, papel, joined_on) VALUES (?, ?, 'membro', ?)", [clubId, userId, hojeBrasilia()]);
     await resolverPendencias(getPool(), clubId, userId);
-    await notificar(userId, 'clube_aceito', `Você entrou no clube "${clube.nome}"`, '', `/clubes/${clubId}`);
+    await notificar(userId, 'clube_aceito', `Você entrou no clube "${clube.nome}"`, 'Seja bem-vinda! Boas leituras.', `/clubes/${clubId}`);
   } else {
-    await notificar(userId, 'clube_recusado', `Seu pedido para o clube "${clube.nome}" não foi aceito`, '', null);
+    await notificar(userId, 'clube_recusado', `Sobre o clube "${clube.nome}"`, 'Desta vez o seu pedido não foi aceito.', null);
   }
   return { status: 200, corpo: { ok: true } };
 }
@@ -385,7 +385,7 @@ grupos.post('/:id{[0-9]+}/convidar', async (c) => {
         u.id,
         new Date(Date.now() + cfg.conviteDias * 86_400_000),
       ]);
-      await notificar(Number(pessoa.id), 'clube_convite', `Convite para o clube "${clube.nome}"`, `${u.nome} convidou você.`, '/clubes/convites-recebidos');
+      await notificar(Number(pessoa.id), 'clube_convite', `Você foi convidado para o clube "${clube.nome}"`, `${u.nome} quer ler com você.`, '/clubes/convites-recebidos');
     }
   }
   return c.json({ mensagem: MSG_NEUTRA });
@@ -403,7 +403,7 @@ async function retirarMembro(clube: Clube, userId: number): Promise<void> {
     return;
   }
   await getPool().query("UPDATE club_members SET papel = 'admin' WHERE club_id = ? AND user_id = ?", [clube.id, prox.id]);
-  await notificar(prox.id, 'clube_admin', `Você agora administra o clube "${clube.nome}"`, '', `/clubes/${clube.id}`);
+  await notificar(prox.id, 'clube_admin', `Você agora cuida do clube "${clube.nome}"`, 'Você passou a ser a administração do clube.', `/clubes/${clube.id}`);
 }
 
 grupos.delete('/:id{[0-9]+}/sair', async (c) => {
@@ -426,7 +426,7 @@ grupos.delete('/:id{[0-9]+}/membros/:uid{[0-9]+}', async (c) => {
   const pode = plataforma || meu === 'admin' ? dele !== 'admin' || plataforma : meu === 'coadmin' && dele === 'membro';
   if (!pode || uid === u.id) return c.json({ erro: 'Sem permissão.' }, 403);
   await retirarMembro(clube, uid);
-  await notificar(uid, 'clube_removido', `Você foi removido do clube "${clube.nome}"`, '', null);
+  await notificar(uid, 'clube_removido', `Você não faz mais parte do clube "${clube.nome}"`, 'A administração do clube removeu você da lista.', null);
   return c.json({ ok: true });
 });
 
@@ -439,7 +439,7 @@ grupos.post('/:id{[0-9]+}/coadmins/:uid{[0-9]+}', async (c) => {
   const [n] = await getPool().query<RowDataPacket[]>("SELECT COUNT(*) AS n FROM club_members WHERE club_id = ? AND papel = 'coadmin'", [clube.id]);
   if (Number(n[0]?.n ?? 0) >= MAX_COADMINS) return c.json({ erro: `O clube pode ter até ${MAX_COADMINS} co-administradores.` }, 409);
   await getPool().query("UPDATE club_members SET papel = 'coadmin' WHERE club_id = ? AND user_id = ?", [clube.id, uid]);
-  await notificar(uid, 'clube_coadmin', `Você agora é co-administrador do clube "${clube.nome}"`, '', `/clubes/${clube.id}`);
+  await notificar(uid, 'clube_coadmin', `Você agora ajuda a cuidar do clube "${clube.nome}"`, 'Você foi nomeado co-administrador.', `/clubes/${clube.id}`);
   return c.json({ ok: true });
 });
 
@@ -480,7 +480,7 @@ grupos.post('/:id{[0-9]+}/prorrogar', async (c) => {
   const novoFim = somarDias(clube.fim, 7);
   await getPool().query('UPDATE clubs SET fim = ? WHERE id = ?', [novoFim, clube.id]);
   for (const m of await membrosDoClube(clube.id)) {
-    if (m.id !== u.id) await notificar(m.id, 'clube_prorrogado', `O clube "${clube.nome}" foi prorrogado`, `Novo fim: ${novoFim.split('-').reverse().join('/')}.`, `/clubes/${clube.id}`);
+    if (m.id !== u.id) await notificar(m.id, 'clube_prorrogado', `O clube "${clube.nome}" ganhou mais uma semana`, `Novo fim: ${novoFim.split('-').reverse().join('/')}.`, `/clubes/${clube.id}`);
   }
   return c.json({ fim: novoFim });
 });
@@ -504,7 +504,7 @@ grupos.post('/:id{[0-9]+}/adicionar-pessoa', async (c) => {
   if (!p[0]) return c.json({ erro: 'Pessoa não encontrada.' }, 404);
   await getPool().query("INSERT IGNORE INTO club_members (club_id, user_id, papel, joined_on) VALUES (?, ?, 'membro', ?)", [clube.id, Number(p[0].id), hojeBrasilia()]);
   await resolverPendencias(getPool(), clube.id, Number(p[0].id));
-  await notificar(Number(p[0].id), 'clube_adicionado', `Você foi adicionado ao clube "${clube.nome}"`, '', `/clubes/${clube.id}`);
+  await notificar(Number(p[0].id), 'clube_adicionado', `Você foi adicionado ao clube "${clube.nome}"`, 'Boas leituras!', `/clubes/${clube.id}`);
   await getPool().query('INSERT INTO audit_log (actor_id, action, target_type, target_id) VALUES (?, ?, ?, ?)', [u.id, 'clube_adicionar_pessoa', 'club', String(clube.id)]);
   return c.json({ ok: true });
 });

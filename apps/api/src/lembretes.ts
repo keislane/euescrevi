@@ -26,7 +26,7 @@ export async function enviarLembretes(): Promise<number> {
       [hoje, a.user_id, hoje],
     );
     if (r.affectedRows === 0) continue;
-    await notificar(Number(a.user_id), 'lembrete', 'Já registrou sua leitura de hoje?', 'Leva só um instante.', '/leitura');
+    await notificar(Number(a.user_id), 'lembrete', 'Como foi a sua leitura hoje?', 'Quando puder, registre o que você leu. Leva só um instante.', '/leitura');
     n++;
   }
   return n;
@@ -56,8 +56,8 @@ export async function enviarAniversarios(): Promise<number> {
         continue;
       }
       if (!fazAniversarioHoje(nasc, hoje)) continue;
-      await notificar(Number(p.id), 'aniversario', 'Feliz aniversário!', 'Que seja um dia abençoado.', null);
-      if (p.por_email) await enviarEmail(p.email, 'Feliz aniversário!', `Olá, ${p.display_name}.\n\nFeliz aniversário! Que seja um dia abençoado.\n\nEu escrevi`);
+      await notificar(Number(p.id), 'aniversario', 'Feliz aniversário!', 'Que Deus abençoe o seu dia e o seu novo ano de vida.', null);
+      if (p.por_email) await enviarEmail(p.email, 'Feliz aniversário!', `Olá, ${p.display_name}!\n\nFeliz aniversário! Que Deus abençoe o seu dia e o seu novo ano de vida.\n\nUm abraço,\nEu escrevi`);
       n++;
     }
     return n;
