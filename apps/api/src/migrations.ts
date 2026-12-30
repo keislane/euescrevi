@@ -138,4 +138,32 @@ export const MIGRACOES: Migracao[] = [
       'ALTER TABLE bible_book_lists ADD COLUMN peso DECIMAL(4,2) NOT NULL DEFAULT 1.00',
     ],
   },
+  {
+    id: '004_leituras',
+    statements: [
+      // Registro único de leitura: um capítulo lido em uma data. Todo o resto é calculado daqui.
+      `CREATE TABLE IF NOT EXISTS readings (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         user_id BIGINT UNSIGNED NOT NULL,
+         book_id SMALLINT UNSIGNED NOT NULL,
+         chapter SMALLINT UNSIGNED NOT NULL,
+         read_on DATE NOT NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         UNIQUE KEY uq_reading (user_id, book_id, chapter, read_on),
+         KEY ix_reading_user_date (user_id, read_on),
+         KEY ix_reading_user_chapter (user_id, book_id, chapter),
+         CONSTRAINT fk_reading_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+         CONSTRAINT fk_reading_book FOREIGN KEY (book_id) REFERENCES bible_books (id)
+       ) ${TABELA}`,
+
+      // Dias com leitura (frequência). manual = a pessoa marcou "Eu li" sem capítulos.
+      `CREATE TABLE IF NOT EXISTS reading_days (
+         user_id BIGINT UNSIGNED NOT NULL,
+         read_on DATE NOT NULL,
+         manual TINYINT(1) NOT NULL DEFAULT 0,
+         PRIMARY KEY (user_id, read_on),
+         CONSTRAINT fk_rday_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+    ],
+  },
 ];

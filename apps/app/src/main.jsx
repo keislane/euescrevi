@@ -212,6 +212,114 @@ function EmailTeste() {
   );
 }
 
+/** "1-3, 5" vira [1,2,3,5]. Devolve null se o texto não fizer sentido. */
+function lerCapitulos(texto) {
+  const saida = [];
+  for (const parte of texto.split(',').map((x) => x.trim()).filter(Boolean)) {
+    const m = parte.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!m) return null;
+    const a = Number(m[1]);
+    const b = m[2] ? Number(m[2]) : a;
+    if (a < 1 || b < a || b - a > 200) return null;
+    for (let n = a; n <= b; n++) saida.push(n);
+  }
+  return saida.length ? saida : null;
+}
+
+function hojeBr() {
+  const [a, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()).split('-');
+  return `${d}/${m}/${a}`;
+}
+
+function Leitura({ usuario }) {
+  const [livros, setLivros] = React.useState([]);
+  const [resumo, setResumo] = React.useState(null);
+  const [livro, setLivro] = React.useState('');
+  const [caps, setCaps] = React.useState('');
+  const [data, setData] = React.useState(hojeBr());
+  const [msg, setMsg] = React.useState('');
+  const [recentes, setRecentes] = React.useState([]);
+
+  const carregar = React.useCallback(async () => {
+    const [a, b] = await Promise.all([chamar('/leituras/resumo'), chamar('/leituras')]);
+    if (a.ok) setResumo(a.dados);
+    if (b.ok) setRecentes(b.dados.leituras);
+  }, []);
+
+  React.useEffect(() => {
+    chamar('/biblia/livros?lista=' + usuario.lista).then((r) => {
+      if (r.ok) {
+        setLivros(r.dados.livros);
+        setLivro(String(r.dados.livros[0]?.id ?? ''));
+      }
+    });
+    carregar();
+  }, [usuario.lista, carregar]);
+
+  async function registrar(comCapitulos) {
+    setMsg('');
+    const iso = dataParaIso(data);
+    if (!iso) return setMsg('Use a data no formato DD/MM/AAAA.');
+    const body = { data: iso };
+    if (comCapitulos) {
+      const lista = lerCapitulos(caps);
+      if (!lista) return setMsg('Capítulos inválidos. Exemplo: 1-3, 5');
+      body.livro = Number(livro);
+      body.capitulos = lista;
+    }
+    const r = await chamar('/leituras', { method: 'POST', body });
+    if (!r.ok) return setMsg(r.dados.erro || 'Não foi possível registrar.');
+    setMsg(comCapitulos ? `Registrado (${r.dados.registrados} novo(s) neste dia).` : 'Dia marcado.');
+    setCaps('');
+    carregar();
+  }
+
+  async function apagar(id) {
+    await chamar('/leituras/' + id, { method: 'DELETE' });
+    carregar();
+  }
+
+  const nomeDe = (id) => livros.find((l) => l.id === id)?.nome ?? id;
+  return (
+    <section>
+      <h2>Leitura</h2>
+      {resumo && (
+        <p>
+          Dias lidos: <b>{resumo.diasLidos}</b> · Capítulos: <b>{resumo.capitulosLidos}</b> · Bíblia: <b>{resumo.percentualBiblia}%</b>
+          <br />
+          Livros concluídos em {resumo.temporadaAtual.ano}: <b>{resumo.temporadaAtual.concluidos.length}</b>
+          {resumo.temporadaAtual.concluidos.length > 0 && (
+            <> ({resumo.temporadaAtual.concluidos.map((c) => `${nomeDe(c.livro)} em ${c.em.split('-').reverse().join('/')}`).join('; ')})</>
+          )}
+        </p>
+      )}
+      <Campo rotulo="Data da leitura" value={data} onChange={(e) => setData(mascararData(e.target.value))} inputMode="numeric" />
+      <label>
+        Livro
+        <select style={estilo.campo} value={livro} onChange={(e) => setLivro(e.target.value)}>
+          {livros.map((l) => (
+            <option key={l.id} value={l.id}>{l.nome} ({l.capitulos})</option>
+          ))}
+        </select>
+      </label>
+      <Campo rotulo="Capítulos (ex.: 1-3, 5)" value={caps} onChange={(e) => setCaps(e.target.value)} />
+      <button style={estilo.botao} onClick={() => registrar(true)}>Registrar capítulos</button>{' '}
+      <button onClick={() => registrar(false)}>Eu li (sem capítulos)</button>
+      {msg && <p>{msg}</p>}
+      {recentes.length > 0 && (
+        <ul>
+          {recentes.slice(0, 15).map((l) => (
+            <li key={l.id}>
+              {l.data.split('-').reverse().join('/')} · {l.nome} {l.capitulo}{' '}
+              <button onClick={() => apagar(l.id)}>apagar</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function Convites() {
   const [dados, setDados] = React.useState(null);
   const [novo, setNovo] = React.useState(null);
@@ -306,6 +414,7 @@ function App() {
         <>
           <p>Olá, <strong>{usuario.nome}</strong> (@{usuario.username}){usuario.papel === 'admin' ? ' · admin' : ''}.</p>
           <p><button style={estilo.botao} onClick={sair}>Sair</button></p>
+          <Leitura usuario={usuario} key={usuario.lista} />
           <Perfil usuario={usuario} aoSalvar={carregar} />
           {usuario.papel === 'admin' && <EmailTeste />}
           <Convites />

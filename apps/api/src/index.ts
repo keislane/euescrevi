@@ -6,6 +6,7 @@ import { bancoConfigurado, estadoBanco, iniciarBanco } from './db.js';
 import { log } from './log.js';
 import { biblia } from './biblia.js';
 import { auth } from './rotas/auth.js';
+import { leituras } from './rotas/leituras.js';
 import { convites } from './rotas/convites.js';
 import { eu } from './rotas/eu.js';
 import { conferirOrigem } from './sessao.js';
@@ -44,6 +45,8 @@ app.use('/eu/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ?
 
 app.use('/biblia/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
 app.route('/biblia', biblia);
+app.use('/leituras/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
+app.route('/leituras', leituras);
 app.route('/auth', auth);
 app.route('/convites', convites);
 app.route('/eu', eu);
