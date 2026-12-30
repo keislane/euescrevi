@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { estadoBanco, iniciarBanco } from './db.js';
 
 const app = new Hono();
 
@@ -22,7 +23,17 @@ app.get('/', (c) =>
 
 app.get('/saude', (c) => c.json({ ok: true }));
 
+app.get('/saude/banco', (c) =>
+  c.json({
+    configurado: estadoBanco.configurado,
+    conectado: estadoBanco.conectado,
+    migracoes_aplicadas: estadoBanco.migracoesAplicadas,
+    erro: estadoBanco.erro,
+  }),
+);
+
 const port = Number(process.env.PORT) || 3000;
 serve({ fetch: app.fetch, port }, () => {
   console.log(`API no ar na porta ${port}`);
+  void iniciarBanco();
 });
