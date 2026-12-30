@@ -261,11 +261,16 @@ function Leitura({ usuario }) {
   const [data, setData] = React.useState(hojeBr());
   const [msg, setMsg] = React.useState('');
   const [recentes, setRecentes] = React.useState([]);
+  const [manuais, setManuais] = React.useState([]);
 
   const carregar = React.useCallback(async () => {
-    const [a, b] = await Promise.all([chamar('/leituras/resumo'), chamar('/leituras')]);
+    const hoje = new Date();
+    const mesAtual = hoje.toISOString().slice(0, 7);
+    const anterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 15).toISOString().slice(0, 7);
+    const [a, b, m1, m2] = await Promise.all([chamar('/leituras/resumo'), chamar('/leituras'), chamar(`/leituras/dias?mes=${mesAtual}`), chamar(`/leituras/dias?mes=${anterior}`)]);
     if (a.ok) setResumo(a.dados);
     if (b.ok) setRecentes(b.dados.leituras);
+    setManuais([...(m2.ok ? m2.dados.manuais : []), ...(m1.ok ? m1.dados.manuais : [])]);
   }, []);
 
   React.useEffect(() => {
@@ -301,6 +306,12 @@ function Leitura({ usuario }) {
     carregar();
   }
 
+  async function desmarcarDia(iso) {
+    if (!window.confirm(`Desmarcar o dia ${iso.split('-').reverse().join('/')}? Capítulos registrados nesse dia continuam valendo.`)) return;
+    await chamar(`/leituras/dia/${iso}`, { method: 'DELETE' });
+    carregar();
+  }
+
   const nomeDe = (id) => livros.find((l) => l.id === id)?.nome ?? id;
   return (
     <section>
@@ -328,6 +339,14 @@ function Leitura({ usuario }) {
       <button style={estilo.botao} onClick={() => registrar(true)}>Registrar capítulos</button>{' '}
       <button onClick={() => registrar(false)}>Eu li (sem capítulos)</button>
       {msg && <p>{msg}</p>}
+      {manuais.length > 0 && (
+        <p>
+          Dias marcados com "Eu li" (últimos 2 meses):{' '}
+          {manuais.map((d) => (
+            <span key={d} style={{ marginRight: 8 }}>{d.split('-').reverse().join('/')} <button onClick={() => desmarcarDia(d)}>desmarcar</button></span>
+          ))}
+        </p>
+      )}
       {recentes.length > 0 && (
         <ul>
           {recentes.slice(0, 15).map((l) => (
@@ -581,6 +600,42 @@ function CriarClube({ usuario, aoCriar }) {
   );
 }
 
+// Gestão de participantes: remover (admin e co-admin) e nomear co-admin (só a administração do clube).
+function Participantes({ id, papel, aoMudar }) {
+  const usuario = React.useContext(UsuarioCtx);
+  const [lista, setLista] = React.useState(null);
+  const [msg, setMsg] = React.useState('');
+  const carregar = React.useCallback(async () => {
+    const r = await chamar(`/clubes/${id}/membros`);
+    if (r.ok) setLista(r.dados.membros);
+  }, [id]);
+  React.useEffect(() => { carregar(); }, [carregar]);
+  if (!lista) return null;
+  async function acao(caminho, metodo, confirmacao) {
+    if (confirmacao && !window.confirm(confirmacao)) return;
+    const r = await chamar(caminho, { method: metodo });
+    setMsg(r.ok ? '' : r.dados.erro || 'Não foi possível concluir.');
+    carregar();
+    aoMudar();
+  }
+  const rotulo = { admin: 'administração', coadmin: 'co-admin', membro: 'participante' };
+  const podeRemover = (m) => m.username !== usuario?.username && (usuario?.papel === 'admin' || (papel === 'admin' && m.papel !== 'admin') || (papel === 'coadmin' && m.papel === 'membro'));
+  return (
+    <div>
+      <h4>Participantes</h4>
+      {msg && <p style={estilo.erro}>{msg}</p>}
+      {lista.map((m) => (
+        <p key={m.id}>
+          {m.nome} (@{m.username}) · {rotulo[m.papel]}{' '}
+          {papel === 'admin' && m.papel === 'membro' && <button onClick={() => acao(`/clubes/${id}/coadmins/${m.id}`, 'POST')}>Nomear co-admin</button>}{' '}
+          {papel === 'admin' && m.papel === 'coadmin' && <button onClick={() => acao(`/clubes/${id}/coadmins/${m.id}`, 'DELETE')}>Tirar co-admin</button>}{' '}
+          {podeRemover(m) && <button onClick={() => acao(`/clubes/${id}/membros/${m.id}`, 'DELETE', `Remover ${m.nome} do clube?`)}>Remover</button>}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function DetalheClube({ id, voltar }) {
   const [d, setD] = React.useState(null);
   const [pedidos, setPedidos] = React.useState([]);
@@ -656,6 +711,7 @@ function DetalheClube({ id, voltar }) {
           ))}
         </div>
       )}
+      {gestor && c.status === 'ativo' && <Participantes id={id} papel={d.meuPapel} aoMudar={carregar} />}
       {d.meuPapel === 'admin' && c.status === 'ativo' && (
         <p>
           <button onClick={() => acao(`/clubes/${id}/prorrogar`)}>Prorrogar +1 semana</button>{' '}

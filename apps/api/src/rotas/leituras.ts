@@ -176,10 +176,10 @@ leituras.get('/dias', async (c) => {
   const mes = c.req.query('mes') ?? hojeBrasilia().slice(0, 7);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)) return c.json({ erro: 'Mês inválido.' }, 400);
   const [linhas] = await getPool().query<RowDataPacket[]>(
-    "SELECT DATE_FORMAT(read_on, '%Y-%m-%d') AS data FROM reading_days WHERE user_id = ? AND DATE_FORMAT(read_on, '%Y-%m') = ? ORDER BY read_on",
+    "SELECT DATE_FORMAT(read_on, '%Y-%m-%d') AS data, manual FROM reading_days WHERE user_id = ? AND DATE_FORMAT(read_on, '%Y-%m') = ? ORDER BY read_on",
     [u.id, mes],
   );
-  return c.json({ mes, dias: linhas.map((l) => l.data as string) });
+  return c.json({ mes, dias: linhas.map((l) => l.data as string), manuais: linhas.filter((l) => Boolean(l.manual)).map((l) => l.data as string) });
 });
 
 /** GET /leituras/resumo: totais pessoais (dias, capítulos, percentual, livros por temporada, progresso por livro). */
