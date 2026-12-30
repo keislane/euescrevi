@@ -33,3 +33,12 @@ test('arquivo do blog é determinístico: mesma entrada, mesmo texto, mais novo 
   assert.equal(um, dois);
   assert.equal(JSON.parse(um).artigos[0].slug, 'b');
 });
+
+test('imagens: só as enviadas por nós (img:CODIGO) aparecem; externas somem', () => {
+  const id = 'a'.repeat(20);
+  const h = renderizarMarkdown(`![foto](img:${id})\n\n![fora](https://x.com/a.png)\n\n![falso](img:zzz)`, 'https://api.exemplo.com');
+  assert.ok(h.includes(`src="https://api.exemplo.com/blog/img/${id}"`));
+  assert.ok(h.includes('loading="lazy"'));
+  assert.ok(!h.includes('x.com'));
+  assert.equal((h.match(/<img/g) ?? []).length, 1);
+});

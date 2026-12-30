@@ -14,19 +14,24 @@ export function slugificar(texto: string): string {
     .replace(/-+$/g, '');
 }
 
-/** Markdown para HTML seguro: só marcas de texto, links http/https/mailto, sem scripts nem imagens externas. */
-export function renderizarMarkdown(md: string): string {
-  const bruto = marked.parse(md, { async: false, gfm: true, breaks: false }) as string;
+/** Markdown para HTML seguro: só marcas de texto, links http/https/mailto e imagens enviadas por nós (`![descrição](img:CODIGO)`). */
+export function renderizarMarkdown(md: string, baseImagens = ''): string {
+  // Só a sintaxe img:CODIGO vira imagem; qualquer outra imagem (de fora) é descartada abaixo.
+  const comImagens = md.replace(/!\[([^\]]*)\]\(img:([a-f0-9]{20})\)/g, (_m, alt: string, id: string) => `![${alt}](${baseImagens}/blog/img/${id})`);
+  const bruto = marked.parse(comImagens, { async: false, gfm: true, breaks: false }) as string;
+  const padraoImg = new RegExp(`^${baseImagens.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/blog/img/[a-f0-9]{20}$`);
   return sanitizeHtml(bruto, {
-    allowedTags: [...sanitizeHtml.defaults.allowedTags, 'h2'],
-    allowedAttributes: { a: ['href', 'title', 'rel', 'target'] },
+    allowedTags: [...sanitizeHtml.defaults.allowedTags, 'h2', 'img'],
+    allowedAttributes: { a: ['href', 'title', 'rel', 'target'], img: ['src', 'alt', 'loading', 'decoding'] },
     allowedSchemes: ['http', 'https', 'mailto'],
+    exclusiveFilter: (frame) => frame.tag === 'img' && !padraoImg.test(frame.attribs.src ?? ''),
     transformTags: {
       a: (tag, atributos) => {
         const href = atributos.href ?? '';
         const externo = /^https?:\/\//i.test(href);
         return { tagName: 'a', attribs: { ...atributos, ...(externo ? { rel: 'noopener noreferrer', target: '_blank' } : {}) } };
       },
+      img: (tag, atributos) => ({ tagName: 'img', attribs: { ...atributos, loading: 'lazy', decoding: 'async' } }),
     },
   });
 }

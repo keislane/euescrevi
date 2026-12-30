@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { processarPublicacoes, publicacaoConfigurada, solicitarPublicacao, tentarDeNovo } from '../blog-publicar.js';
 import { minutosDeLeitura, renderizarMarkdown, resumoAutomatico, slugificar } from '../blog-puro.js';
+import { cfg } from '../config.js';
 import { getPool } from '../db.js';
 import { exigeAdmin, exigeLogin, type Usuario } from '../sessao.js';
 
@@ -157,7 +159,7 @@ adminBlog.delete('/artigos/:id{[0-9]+}', async (c) => {
 adminBlog.post('/previa', async (c) => {
   const r = z.object({ corpo: z.string().max(200_000) }).safeParse(await c.req.json().catch(() => null));
   if (!r.success) return c.json({ erro: 'Texto inválido.' }, 400);
-  return c.json({ html: renderizarMarkdown(r.data.corpo), minutos: minutosDeLeitura(r.data.corpo) });
+  return c.json({ html: renderizarMarkdown(r.data.corpo, cfg.apiUrl), minutos: minutosDeLeitura(r.data.corpo) });
 });
 
 // ---------- Estado da publicação ----------
@@ -184,5 +186,54 @@ adminBlog.post('/tentar-de-novo', async (c) => {
 adminBlog.post('/enviar-agora', async (c) => {
   await solicitarPublicacao();
   await processarPublicacoes(true);
+  return c.json({ ok: true });
+});
+
+// ---------- Imagens dos artigos ----------
+const TIPOS: Array<[string, (b: Buffer) => boolean]> = [
+  ['image/jpeg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  ['image/png', (b) => b[0] === 0x89 && b.toString('latin1', 1, 4) === 'PNG'],
+  ['image/webp', (b) => b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'],
+];
+
+adminBlog.post('/imagens', async (c) => {
+  const corpo = z.object({ nome: z.string().trim().max(120).default(''), dados: z.string().min(100).max(3_000_000) }).safeParse(await c.req.json().catch(() => null));
+  if (!corpo.success) return c.json({ erro: 'Imagem inválida ou grande demais (máx. 2 MB).' }, 400);
+  const buf = Buffer.from(corpo.data.dados, 'base64');
+  if (buf.length > 2_000_000) return c.json({ erro: 'A imagem passa de 2 MB.' }, 400);
+  const tipo = TIPOS.find(([, ok]) => ok(buf))?.[0];
+  if (!tipo) return c.json({ erro: 'Use uma imagem JPEG, PNG ou WebP.' }, 400);
+  const id = createHash('sha256').update(buf).digest('hex').slice(0, 20);
+  await getPool().query('INSERT IGNORE INTO blog_images (id, mime, tamanho, dados, nome, created_by) VALUES (?, ?, ?, ?, ?, ?)', [id, tipo, buf.length, buf, corpo.data.nome, c.get('usuario').id]);
+  return c.json({ id, url: `${cfg.apiUrl}/blog/img/${id}`, markdown: `![descreva a imagem](img:${id})` }, 201);
+});
+
+adminBlog.get('/imagens', async (c) => {
+  const [r] = await getPool().query<RowDataPacket[]>('SELECT id, nome, tamanho, created_at FROM blog_images ORDER BY created_at DESC LIMIT 200');
+  return c.json({ imagens: r.map((x) => ({ id: x.id, nome: x.nome, tamanho: Number(x.tamanho), url: `${cfg.apiUrl}/blog/img/${x.id}`, markdown: `![descreva a imagem](img:${x.id})` })) });
+});
+
+adminBlog.delete('/imagens/:id{[a-f0-9]{20}}', async (c) => {
+  await getPool().query('DELETE FROM blog_images WHERE id = ?', [c.req.param('id')]);
+  return c.json({ ok: true });
+});
+
+// ---------- Moderação dos comentários ----------
+adminBlog.get('/comentarios', async (c) => {
+  const [r] = await getPool().query<RowDataPacket[]>(
+    `SELECT k.id, k.texto, k.oculto, k.created_at, x.display_name AS nome, a.titulo
+       FROM blog_comments k JOIN users x ON x.id = k.user_id JOIN blog_articles a ON a.id = k.article_id ORDER BY k.id DESC LIMIT 100`);
+  return c.json({ comentarios: r.map((k) => ({ id: Number(k.id), nome: k.nome, artigo: k.titulo, texto: k.texto, oculto: Boolean(k.oculto), em: new Date(k.created_at).toISOString() })) });
+});
+
+adminBlog.put('/comentarios/:id{[0-9]+}/oculto', async (c) => {
+  const corpo = z.object({ oculto: z.boolean() }).safeParse(await c.req.json().catch(() => null));
+  if (!corpo.success) return c.json({ erro: 'Dados inválidos.' }, 400);
+  await getPool().query('UPDATE blog_comments SET oculto = ? WHERE id = ?', [corpo.data.oculto ? 1 : 0, Number(c.req.param('id'))]);
+  return c.json({ ok: true });
+});
+
+adminBlog.delete('/comentarios/:id{[0-9]+}', async (c) => {
+  await getPool().query('DELETE FROM blog_comments WHERE id = ?', [Number(c.req.param('id'))]);
   return c.json({ ok: true });
 });

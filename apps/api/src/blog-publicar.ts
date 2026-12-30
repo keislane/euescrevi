@@ -1,5 +1,6 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { montarBlogJson, renderizarMarkdown, minutosDeLeitura, type ArtigoBlog, type CategoriaBlog } from './blog-puro.js';
+import { cfg } from './config.js';
 import { getPool } from './db.js';
 import { repositorioDoGithub, type Repositorio } from './github.js';
 import { log } from './log.js';
@@ -32,7 +33,7 @@ export async function gerarConteudoDoBlog(): Promise<string> {
     slug: a.slug,
     titulo: a.titulo,
     resumo: a.resumo,
-    html: renderizarMarkdown(a.corpo_md),
+    html: renderizarMarkdown(a.corpo_md, cfg.apiUrl),
     categoria: a.categoria ?? null,
     publicadoEm: iso(a.published_at),
     atualizadoEm: iso(a.updated_at),

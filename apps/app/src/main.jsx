@@ -1332,6 +1332,81 @@ function PainelGeral() {
   );
 }
 
+// Reduz a imagem no navegador (máx. 1600 px, JPEG) antes de enviar: fica leve e dentro do limite de 2 MB.
+async function prepararImagem(arquivo) {
+  const bmp = await createImageBitmap(arquivo);
+  const escala = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * escala);
+  canvas.height = Math.round(bmp.height * escala);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.85));
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+async function enviarImagemBlog(arquivo) {
+  const dados = await prepararImagem(arquivo);
+  return chamar('/admin/blog/imagens', { method: 'POST', body: { nome: arquivo.name.slice(0, 120), dados } });
+}
+
+function ImagensBlog() {
+  const [lista, setLista] = React.useState([]);
+  const [msg, setMsg] = React.useState('');
+  const carregar = React.useCallback(async () => { const r = await chamar('/admin/blog/imagens'); if (r.ok) setLista(r.dados.imagens); }, []);
+  React.useEffect(() => { carregar(); }, [carregar]);
+  async function enviar(e) {
+    const arq = e.target.files?.[0];
+    if (!arq) return;
+    setMsg('Enviando…');
+    try {
+      const r = await enviarImagemBlog(arq);
+      setMsg(r.ok ? 'Imagem enviada. Copie o código abaixo e cole no texto do artigo.' : r.dados.erro || 'Erro.');
+    } catch { setMsg('Não consegui ler essa imagem.'); }
+    e.target.value = '';
+    carregar();
+  }
+  return (
+    <div>
+      <h3>Imagens dos artigos</h3>
+      <input type="file" accept="image/*" onChange={enviar} /> {msg && <span>{msg}</span>}
+      <div>
+        {lista.map((i) => (
+          <span key={i.id} style={{ display: 'inline-block', margin: 6, verticalAlign: 'top', fontSize: 12 }}>
+            <img src={i.url} alt="" style={{ height: 70, display: 'block' }} />
+            <button onClick={() => navigator.clipboard?.writeText(i.markdown)}>Copiar código</button>{' '}
+            <button onClick={async () => { if (confirm('Apagar esta imagem? Artigos que a usam ficam sem ela.')) { await chamar(`/admin/blog/imagens/${i.id}`, { method: 'DELETE' }); carregar(); } }}>Apagar</button>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ModeracaoComentarios() {
+  const [lista, setLista] = React.useState([]);
+  const carregar = React.useCallback(async () => { const r = await chamar('/admin/blog/comentarios'); if (r.ok) setLista(r.dados.comentarios); }, []);
+  React.useEffect(() => { carregar(); }, [carregar]);
+  return (
+    <div>
+      <h3>Comentários recentes</h3>
+      {lista.length === 0 && <p>Nenhum ainda.</p>}
+      {lista.map((k) => (
+        <p key={k.id} style={{ opacity: k.oculto ? 0.5 : 1 }}>
+          <strong>{k.nome}</strong> em "{k.artigo}": {k.texto}{' '}
+          <button onClick={async () => { await chamar(`/admin/blog/comentarios/${k.id}/oculto`, { method: 'PUT', body: { oculto: !k.oculto } }); carregar(); }}>{k.oculto ? 'Mostrar' : 'Ocultar'}</button>{' '}
+          <button onClick={async () => { if (confirm('Apagar de vez?')) { await chamar(`/admin/blog/comentarios/${k.id}`, { method: 'DELETE' }); carregar(); } }}>Apagar</button>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function PainelBlog() {
   const [aberto, setAberto] = React.useState(false);
   const [artigos, setArtigos] = React.useState([]);
@@ -1410,6 +1485,16 @@ function PainelBlog() {
           <label>Texto (Markdown: ## subtítulo, **negrito**, [link](https://…))
             <textarea style={{ ...estilo.campo, height: 260, fontFamily: 'Georgia, serif' }} value={ed.corpo} onChange={(e) => setEd({ ...ed, corpo: e.target.value })} />
           </label>
+          <p>Inserir imagem no texto: <input type="file" accept="image/*" onChange={async (e) => {
+            const arq = e.target.files?.[0];
+            if (!arq) return;
+            try {
+              const r = await enviarImagemBlog(arq);
+              if (r.ok) setEd((x) => ({ ...x, corpo: `${x.corpo}\n\n${r.dados.markdown}\n` }));
+              else setMsg(r.dados.erro || 'Erro.');
+            } catch { setMsg('Não consegui ler essa imagem.'); }
+            e.target.value = '';
+          }} /> <small>(troque "descreva a imagem" por uma frase curta; ajuda quem usa leitor de tela)</small></p>
           <button style={estilo.botao} onClick={salvar}>Salvar</button>{' '}
           <button onClick={verPrevia}>Prévia</button>{' '}
           {ed.id && ed.status !== 'publicado' && <button onClick={async () => { await salvar(); await acao(`/admin/blog/artigos/${ed.id}/publicar`); setEd({ ...ed, status: 'publicado' }); }}>Publicar</button>}
@@ -1427,6 +1512,8 @@ function PainelBlog() {
               <li key={a.id}><button onClick={() => abrirArtigo(a.id)}>{a.titulo}</button> · {a.status === 'publicado' ? 'publicado' : 'rascunho'}{a.categoria ? ` · ${a.categoria}` : ''}</li>
             ))}
           </ul>
+          <ImagensBlog />
+          <ModeracaoComentarios />
           <Campo rotulo="Nova categoria" value={novaCat} onChange={(e) => setNovaCat(e.target.value)} />
           <button onClick={criarCategoria}>Criar categoria</button>
           <p>{cats.map((c) => `${c.nome} (${c.artigos})`).join(' · ')}</p>

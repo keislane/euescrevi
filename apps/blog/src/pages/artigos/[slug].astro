@@ -16,5 +16,59 @@ const cat = categoriaDe(artigo.categoria);
     <h1>{artigo.titulo}</h1>
     <div class="texto" set:html={artigo.html} />
   </article>
+  <section id="comentarios" class="comentarios" data-api={import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com'} data-app={import.meta.env.PUBLIC_APP_URL ?? 'https://app.euescrevi.com'} data-slug={artigo.slug}>
+    <h2>Comentários</h2>
+    <p id="c-resumo">Carregando…</p>
+    <div id="c-lista"></div>
+    <form id="c-form" hidden>
+      <textarea id="c-texto" rows="3" maxlength="1000" placeholder="Escreva um comentário…" required></textarea>
+      <button type="submit">Comentar</button>
+      <p id="c-erro" class="erro"></p>
+    </form>
+  </section>
   <p><a href="/artigos/">← Todos os artigos</a></p>
+  <script is:inline>
+    (function () {
+      var raiz = document.getElementById('comentarios');
+      if (!raiz) return;
+      var api = raiz.dataset.api, app = raiz.dataset.app, slug = raiz.dataset.slug;
+      var resumo = document.getElementById('c-resumo'), lista = document.getElementById('c-lista');
+      var form = document.getElementById('c-form'), texto = document.getElementById('c-texto'), erro = document.getElementById('c-erro');
+      function plural(n) { return n === 1 ? '1 comentário' : n + ' comentários'; }
+      function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+      function visitante() {
+        form.hidden = true; lista.innerHTML = '';
+        fetch(api + '/blog/' + slug + '/contagem').then(function (r) { return r.json(); }).then(function (j) {
+          resumo.innerHTML = plural(j.total || 0) + '. <a href="' + app + '">Entre ou peça um convite</a> para ler e comentar.';
+        }).catch(function () { resumo.textContent = ''; });
+      }
+      function carregar() {
+        fetch(api + '/blog/' + slug + '/comentarios', { credentials: 'include' }).then(function (r) {
+          if (r.status === 401) { visitante(); return null; }
+          return r.json();
+        }).then(function (j) {
+          if (!j) return;
+          form.hidden = false;
+          resumo.textContent = j.comentarios.length ? plural(j.comentarios.length) : 'Seja a primeira pessoa a comentar.';
+          lista.innerHTML = j.comentarios.map(function (c) {
+            return '<div class="coment"><strong>' + esc(c.nome) + '</strong> <small>' + new Date(c.em).toLocaleDateString('pt-BR') + '</small><p>' + esc(c.texto) + '</p>' +
+              (c.meu ? '<button data-apagar="' + c.id + '">Apagar</button>' : '') + '</div>';
+          }).join('');
+        }).catch(function () { resumo.textContent = 'Não foi possível carregar os comentários agora.'; });
+      }
+      lista.addEventListener('click', function (e) {
+        var id = e.target && e.target.getAttribute('data-apagar');
+        if (!id || !confirm('Apagar seu comentário?')) return;
+        fetch(api + '/blog/comentarios/' + id, { method: 'DELETE', credentials: 'include' }).then(carregar);
+      });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault(); erro.textContent = '';
+        fetch(api + '/blog/' + slug + '/comentarios', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: texto.value }) })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (x) { if (x.ok) { texto.value = ''; carregar(); } else erro.textContent = x.j.erro || 'Erro.'; })
+          .catch(function () { erro.textContent = 'Não foi possível enviar agora.'; });
+      });
+      carregar();
+    })();
+  </script>
 </Base>

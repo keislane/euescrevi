@@ -10,6 +10,7 @@ import { adminBlog } from './rotas/admin-blog.js';
 import { adminMissoes } from './rotas/admin-missoes.js';
 import { adminGeral } from './rotas/admin-geral.js';
 import { pedidoConvite } from './rotas/pedido-convite.js';
+import { blogPublico } from './rotas/blog-publico.js';
 import { adminDescobrir } from './rotas/admin-descobrir.js';
 import { descobrir, descobrirPublico } from './rotas/descobrir.js';
 import { estante } from './rotas/estante.js';
@@ -77,6 +78,8 @@ app.use('/admin/*', async (c, next) => (bancoConfigurado && estadoBanco.conectad
 app.route('/admin/blog', adminBlog);
 app.route('/admin/missoes', adminMissoes);
 app.route('/admin/geral', adminGeral);
+app.use('/blog/*', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
+app.route('/blog', blogPublico);
 app.use('/publico/pedido-convite', async (c, next) => (bancoConfigurado && estadoBanco.conectado ? next() : c.json({ erro: 'Serviço indisponível.' }, 503)));
 app.route('/publico/pedido-convite', pedidoConvite);
 app.route('/admin/descobrir', adminDescobrir);

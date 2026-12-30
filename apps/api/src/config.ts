@@ -1,11 +1,16 @@
 const appUrl = process.env.APP_URL ?? 'http://localhost:5173';
+// O blog público fica no domínio principal; o app, em app.<domínio>.
+const blogUrl = process.env.BLOG_URL ?? (appUrl.includes('://app.') ? appUrl.replace('://app.', '://') : 'http://localhost:4321');
+const apiUrl = process.env.API_PUBLIC_URL ?? (appUrl.includes('euescrevi.com') ? 'https://api.euescrevi.com' : 'http://localhost:3999');
 
 export const cfg = {
   appUrl,
-  origens: (process.env.ALLOWED_ORIGINS ?? `${appUrl},http://localhost:5173`)
+  origens: (process.env.ALLOWED_ORIGINS ?? `${appUrl},http://localhost:5173,${blogUrl}`)
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean),
+  blogUrl,
+  apiUrl,
   cookieSeguro: appUrl.startsWith('https://'),
   cookieDominio: process.env.COOKIE_DOMAIN ?? (appUrl.includes('euescrevi.com') ? '.euescrevi.com' : undefined),
   sessaoDias: 30,

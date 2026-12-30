@@ -553,4 +553,32 @@ export const MIGRACOES: Migracao[] = [
       "ALTER TABLE notification_prefs ADD COLUMN admin_avisos ENUM('cada','diario','nenhum') NOT NULL DEFAULT 'cada'",
     ],
   },
+  {
+    id: '015_blog_imagens_e_comentarios',
+    statements: [
+      // Imagens dos artigos: ficam no banco e são servidas pela API (nome = parte do hash do conteúdo).
+      `CREATE TABLE IF NOT EXISTS blog_images (
+         id CHAR(20) NOT NULL PRIMARY KEY,
+         mime VARCHAR(20) NOT NULL,
+         tamanho INT UNSIGNED NOT NULL,
+         dados MEDIUMBLOB NOT NULL,
+         nome VARCHAR(120) NOT NULL DEFAULT '',
+         created_by BIGINT UNSIGNED NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+       ) ${TABELA}`,
+
+      // Comentários: quem está logado lê e escreve; visitante vê só a contagem.
+      `CREATE TABLE IF NOT EXISTS blog_comments (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         article_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         texto VARCHAR(1000) NOT NULL,
+         oculto TINYINT(1) NOT NULL DEFAULT 0,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         KEY ix_bc_article (article_id, oculto, id),
+         CONSTRAINT fk_bc_article FOREIGN KEY (article_id) REFERENCES blog_articles (id) ON DELETE CASCADE,
+         CONSTRAINT fk_bc_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+    ],
+  },
 ];
