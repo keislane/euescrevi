@@ -34,8 +34,8 @@ export function textoParaHtml(texto: string): string {
 /** Envia um e-mail simples. Devolve false (sem derrubar nada) se falhar. */
 const ASSINATURA = '\n\nEquipe Eu escrevi\n\n"Jesus é o Senhor!"\nFilipenses 2:11';
 
-export async function enviarEmail(para: string, assunto: string, textoSemAssinatura: string): Promise<boolean> {
-  const texto = textoSemAssinatura + ASSINATURA;
+export async function enviarEmail(para: string, assunto: string, textoSemAssinatura: string, opcoes: { replyTo?: string; semAssinatura?: boolean } = {}): Promise<boolean> {
+  const texto = opcoes.semAssinatura ? textoSemAssinatura : textoSemAssinatura + ASSINATURA;
   if (!emailConfigurado) {
     log.warn('E-mail não configurado; mensagem não enviada.');
     return false;
@@ -44,6 +44,7 @@ export async function enviarEmail(para: string, assunto: string, textoSemAssinat
     await obter().sendMail({
       from: `"Eu escrevi" <${SMTP_USER}>`,
       to: para,
+      replyTo: opcoes.replyTo,
       subject: assunto,
       text: texto,
       html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5">${textoParaHtml(texto)}</div>`,

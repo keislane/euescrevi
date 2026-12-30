@@ -47,7 +47,10 @@ ok(await pedir(`/admin/geral/usuarios/${eu.id}/status`, { metodo: 'PUT', cookie:
 ok(await pedir(`/admin/geral/usuarios/${nova.id}/status`, { metodo: 'PUT', cookie: bia.cookie, corpo: { status: 'suspenso' } }), 403);
 ok(await pedir(`/admin/geral/usuarios/${nova.id}/status`, { metodo: 'PUT', cookie: ana.cookie, corpo: { status: 'suspenso', motivo: 'teste' } }));
 ok(await pedir('/eu', { cookie: cad.cookie }), 401);
-assert.notEqual((await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'nova', senha: 'senha-bem-longa-1' } })).status, 200);
+const suspLogin = await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'nova', senha: 'senha-bem-longa-1' } });
+assert.equal(suspLogin.status, 403);
+assert.match(suspLogin.dados.erro, /7 dias/);
+assert.equal((await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'nova', senha: 'errada-errada-1' } })).status, 401); // senha errada não revela suspensão
 ok(await pedir(`/admin/geral/usuarios/${nova.id}/status`, { metodo: 'PUT', cookie: ana.cookie, corpo: { status: 'ativo' } }));
 ok(await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'nova', senha: 'senha-bem-longa-1' } }));
 // Avisos para a administração e limpar notificações
@@ -68,4 +71,11 @@ assert.equal((await pedir('/notificacoes', { cookie: ana.cookie })).dados.notifi
 // Quem não tem sobrenome completa uma vez
 const sem = (await pedir('/eu', { cookie: bia.cookie })).dados.usuario;
 assert.equal(sem.faltaSobrenome, false);
+// Caixa de contato: e-mail obrigatório; robô (campo-isca) é ignorado; sem SMTP no teste devolve 503 amigável
+ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { mensagem: 'Olá, tudo bem?' } }), 400);
+ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'ruim', mensagem: 'Olá, tudo bem?' } }), 400);
+ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'c@exemplo.com', mensagem: 'oi' } }), 400);
+ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'bot@exemplo.com', mensagem: 'spam spam', site: 'http://x' } }), 200);
+const envio = await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'c@exemplo.com', tipo: 'problema', mensagem: 'Encontrei um erro aqui.' } });
+assert.ok([201, 503].includes(envio.status), String(envio.status));
 console.log('Geral OK');

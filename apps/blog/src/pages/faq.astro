@@ -1,0 +1,149 @@
+---
+import Base from '../layouts/Base.astro';
+const api = import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com';
+---
+<Base titulo="Ajuda, regras e contato" descricao="Como usar o Eu escrevi, como funcionam os rankings, regras da comunidade e como falar com a gente.">
+  <div class="faq">
+    <h1>Ajuda</h1>
+    <p class="aviso">
+      O Eu escrevi <strong>não é uma competição</strong>. Ele existe para que amigos e comunidades acompanhem, de forma saudável e leve,
+      a caminhada de cada um com Jesus. Aqui, o que importa é a constância e o carinho, não quem leu mais.
+    </p>
+    <p class="aviso">
+      <strong>Estamos em fase inicial.</strong> Se algo não funcionar como esperado ou parecer errado, avise pela <a href="#contato">caixa de contato</a> no fim desta página. Isso nos ajuda muito.
+    </p>
+
+    <h2 id="o-que-e">O que é o Eu escrevi</h2>
+    <p>
+      Não é um aplicativo de Bíblia. Você lê na sua própria Bíblia (de papel ou no aplicativo que preferir) e registra aqui o que leu.
+      Assim você acompanha sua jornada e a de seus amigos, participa de clubes de leitura e descobre livros, filmes, séries e músicas que edificam.
+    </p>
+
+    <h2 id="manual">Mini manual</h2>
+    <details>
+      <summary>Como registro minha leitura?</summary>
+      <p>Na tela de leitura, escolha a data, o livro e os capítulos (por exemplo <em>1-3, 5</em>) e toque em "Registrar capítulos". Se leu mas não quer detalhar, use "Eu li (sem capítulos)": o dia fica marcado. Dá para registrar dias passados e para apagar um registro feito por engano; o "Eu li" também pode ser desmarcado.</p>
+    </details>
+    <details>
+      <summary>Quais Bíblias e listas de livros existem?</summary>
+      <p>Você escolhe no perfil entre a lista de livros protestante e a católica. Ela define quais livros aparecem para registrar e entram no cálculo do seu percentual da Bíblia.</p>
+    </details>
+    <details>
+      <summary>Como funcionam os clubes?</summary>
+      <p>Clubes são grupos de leitura. Podem ser públicos (aparecem para outras pessoas pedirem para entrar) ou privados (só entra por convite ou código). Cada clube tem um objetivo (frequência ou livros concluídos), uma administração e até 2 co-administradores, que ajudam a cuidar do grupo. Quem administra pode convidar, aprovar pedidos, remover participantes, nomear co-admins e prorrogar o prazo do clube. Também existe o clube oficial "A Bíblia em 1 ano".</p>
+    </details>
+    <details>
+      <summary>O que são missões e badges?</summary>
+      <p>Missões são pequenos desafios de vida cristã: palavra, gentileza, gratidão, contemplação, serviço e bem-estar. Você faz uma de cada vez, no seu ritmo. Ao concluir a primeira missão e a quarta de cada categoria, você ganha um badge. Não há ranking de missões, obrigação nem punição: é só um incentivo carinhoso.</p>
+    </details>
+    <details>
+      <summary>Descobrir e Estante: para que servem?</summary>
+      <p>Em "Descobrir" a comunidade recomenda livros, filmes e séries, e músicas. Você pode dar um "👍" (UP) para recomendar também, comentar, favoritar e salvar para depois. Na "Estante" ficam suas listas pessoais, separadas por categoria: o que você já fez (leu, assistiu, ouviu), o que quer fazer e seus favoritos. Seus favoritos e sua estante são pessoais. Se não encontrar algo, você pode pedir para incluirmos.</p>
+    </details>
+    <details>
+      <summary>Que ferramentas existem no "+"?</summary>
+      <p><strong>Timer</strong> (para um tempo de leitura ou oração, de 1 a 180 minutos), <strong>Missões</strong> e <strong>"O que vou ler hoje?"</strong>, que sugere uma leitura para quando você não sabe por onde começar.</p>
+    </details>
+    <details>
+      <summary>Como funcionam as notificações e os lembretes?</summary>
+      <p>Você escolhe o que quer receber: lembrete diário de leitura, avisos de clubes e outros, por e-mail e/ou notificação no aparelho. Tudo se ajusta no seu perfil, e você pode desativar a qualquer momento. Se quiser, também pode receber um e-mail de aniversário.</p>
+    </details>
+    <details>
+      <summary>Como entro? Por que preciso de convite?</summary>
+      <p>O cadastro é por convite, para manter a comunidade pequena e cuidada. Quem já participa pode convidar amigos, e você também pode pedir um convite pelo app. O Eu escrevi é para maiores de 18 anos.</p>
+    </details>
+
+    <h2 id="rankings">Como funcionam os rankings</h2>
+    <p>Os rankings são um jeito de comemorar juntos a constância, <strong>nunca uma disputa</strong>. Participar é opcional e você decide no seu perfil.</p>
+    <details open>
+      <summary>Quais rankings existem?</summary>
+      <p><strong>Frequência:</strong> conta os dias em que você registrou leitura. Um dia vale uma vez, não importa quantos capítulos você leu nele.<br>
+      <strong>Livros:</strong> conta os livros da Bíblia que você concluiu (todos os capítulos lidos) no período.<br>
+      Ambos podem ser vistos por semana, mês e ano, e cada clube tem o seu próprio ranking, só com os participantes.</p>
+    </details>
+    <details>
+      <summary>Preciso aparecer?</summary>
+      <p>Não. Você escolhe se aparece nos rankings de frequência e de livros. Seus totais pessoais (dias lidos, capítulos e percentual da Bíblia) ficam sempre visíveis só para você.</p>
+    </details>
+    <details>
+      <summary>E o ranking do ano?</summary>
+      <p>O ranking anual só é revelado a partir de 1º de janeiro do ano seguinte, para ninguém ler por pressão durante o ano.</p>
+    </details>
+    <details>
+      <summary>Alguns livros têm capítulos diferentes de uma Bíblia para outra</summary>
+      <p>Em livros como Joel, Malaquias, Ester e Daniel a divisão de capítulos varia entre edições. Eles têm peso menor no percentual, e você pode concluí-los normalmente.</p>
+    </details>
+
+    <h2 id="regras">Regras da comunidade</h2>
+    <p>O propósito do Eu escrevi é ser um lugar seguro e acolhedor para quem quer caminhar com Jesus. Para isso, pedimos que todos cuidem uns dos outros. Não é permitido:</p>
+    <ul>
+      <li>ofender, humilhar, perseguir ou ameaçar outras pessoas;</li>
+      <li>discurso de ódio, discriminação ou preconceito de qualquer tipo;</li>
+      <li>conteúdo sexual, violento, ou que incentive qualquer tipo de dano a si mesmo ou a outros;</li>
+      <li>usar o espaço para brigas ou ataques por diferenças de denominação ou de opinião;</li>
+      <li>spam, propaganda, venda de produtos ou pedidos de dinheiro;</li>
+      <li>fingir ser outra pessoa ou usar dados falsos;</li>
+      <li>expor dados pessoais de outras pessoas ou compartilhar a conversa de alguém sem permissão;</li>
+      <li>tentar enganar os rankings ou explorar falhas do sistema;</li>
+      <li>criar comentários, clubes ou recomendações que desrespeitem estas regras.</li>
+    </ul>
+    <p>Conteúdos que fujam das regras podem ser removidos pela administração.</p>
+    <h3 id="suspensao">Suspensão de conta</h3>
+    <p>
+      Quem não seguir as regras da comunidade pode ter a conta <strong>suspensa</strong>. Você receberá um e-mail explicando e terá
+      <strong>7 dias para contestar</strong>, escrevendo para <a href="mailto:contato@euescrevi.com">contato@euescrevi.com</a>.
+      Vamos analisar com carinho, e a conta pode ser reativada.
+    </p>
+
+    <h2 id="gratuito">Gratuito, sem anúncios</h2>
+    <p>O Eu escrevi é gratuito, <strong>não pede doações, não tem anúncios e não é monetizado</strong>. É um projeto feito com carinho para a comunidade.</p>
+
+    <h2 id="creditos">Créditos</h2>
+    <p>
+      Dados de livros: <a href="https://openlibrary.org">Open Library</a>. Músicas: <a href="https://www.deezer.com">Deezer</a> e <a href="https://musicbrainz.org">MusicBrainz</a>.
+      Filmes e séries: este produto usa a API do <a href="https://www.themoviedb.org">TMDB</a>, mas não é endossado nem certificado pelo TMDB.
+    </p>
+
+    <h2 id="contato">Suporte, sugestões e contato</h2>
+    <p>
+      Precisa de ajuda, tem uma sugestão ou encontrou algo errado? Escreva para <a href="mailto:contato@euescrevi.com">contato@euescrevi.com</a>
+      ou use a caixa abaixo. <strong>Respondemos em até 7 dias.</strong>
+    </p>
+    <form id="form-contato" class="contato" data-api={api}>
+      <label for="c-nome">Seu nome (opcional)</label>
+      <input id="c-nome" name="nome" maxlength="80" autocomplete="name" />
+      <label for="c-email">Seu e-mail (obrigatório, para respondermos)</label>
+      <input id="c-email" name="email" type="email" required maxlength="190" autocomplete="email" />
+      <label for="c-tipo">Assunto</label>
+      <select id="c-tipo" name="tipo">
+        <option value="suporte">Preciso de ajuda</option>
+        <option value="sugestao">Sugestão</option>
+        <option value="problema">Encontrei algo errado</option>
+        <option value="outro">Outro assunto</option>
+      </select>
+      <label for="c-msg">Mensagem</label>
+      <textarea id="c-msg" name="mensagem" rows="6" required minlength="5" maxlength="3000"></textarea>
+      <input name="site" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true" />
+      <button type="submit">Enviar</button>
+      <p id="c-status" role="status"></p>
+    </form>
+  </div>
+  <script>
+    const f = document.getElementById('form-contato') as HTMLFormElement | null;
+    const st = document.getElementById('c-status');
+    f?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!st) return;
+      st.textContent = 'Enviando…';
+      const d = Object.fromEntries(new FormData(f).entries());
+      try {
+        const r = await fetch(`${f.dataset.api}/publico/contato`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok) { st.textContent = 'Mensagem enviada! Respondemos em até 7 dias.'; f.reset(); }
+        else st.textContent = j.erro || 'Não foi possível enviar agora. Escreva para contato@euescrevi.com.';
+      } catch {
+        st.textContent = 'Não foi possível enviar agora. Escreva para contato@euescrevi.com.';
+      }
+    });
+  </script>
+</Base>

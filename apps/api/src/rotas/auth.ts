@@ -141,13 +141,16 @@ auth.post('/entrar', async (c) => {
   }
 
   const [linhas] = await getPool().query<RowDataPacket[]>(
-    "SELECT id, password_hash FROM users WHERE (email = ? OR username = ?) AND status = 'ativo' LIMIT 1",
+    "SELECT id, password_hash, status FROM users WHERE (email = ? OR username = ?) AND status IN ('ativo','suspenso') LIMIT 1",
     [login, login],
   );
   const u = linhas[0];
   hashFalso ??= hashSenha('senha-falsa-para-igualar-o-tempo');
   const ok = await conferirSenha(r.data.senha, u ? (u.password_hash as string) : await hashFalso);
   if (!u || !ok) return c.json({ erro: MSG_LOGIN }, 401);
+  if (u.status === 'suspenso') {
+    return c.json({ erro: 'Sua conta está suspensa. Se você acredita que foi um engano, escreva para contato@euescrevi.com em até 7 dias para contestar.' }, 403);
+  }
 
   await criarSessao(c, Number(u.id));
   return c.json({ ok: true });

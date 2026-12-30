@@ -73,6 +73,13 @@ const jsonLd =
       .texto hr { border: 0; border-top: 1px solid var(--linha); margin: 2.2em auto; width: 30%; }
       .texto blockquote { margin: 1.5em 0; padding-left: 1em; border-left: 3px solid var(--linha); color: var(--suave); }
       footer { border-top: 1px solid var(--linha); color: var(--suave); font-size: 0.9rem; padding: 24px 0; }
+      details { border-bottom: 1px solid var(--linha); padding: 10px 0; }
+      summary { cursor: pointer; font-weight: 600; }
+      .faq h2 { margin-top: 2.2em; }
+      .aviso { background: #f6f6f7; border-radius: 8px; padding: 12px 16px; }
+      .contato label { display: block; margin: 12px 0 4px; }
+      .contato input, .contato select, .contato textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--linha); border-radius: 6px; }
+      .contato button { margin-top: 14px; font: inherit; padding: 8px 18px; }
       input[type='search'] { width: 100%; padding: 12px; font-size: 1rem; border: 1px solid var(--linha); border-radius: 8px; }
     </style>
   </head>
@@ -83,11 +90,12 @@ const jsonLd =
         <nav>
           <a href="/artigos/">Artigos</a>
           <a href="/buscar/">Buscar</a>
+          <a href="/faq/">Ajuda</a>
           <a href="https://app.euescrevi.com/">Entrar</a>
         </nav>
       </div>
     </header>
     <main><div class="miolo"><slot /></div></main>
-    <footer><div class="miolo">© Eu escrevi</div></footer>
+    <footer><div class="miolo">© Eu escrevi · Gratuito, sem anúncios · <a href="/faq/">Ajuda e contato</a></div></footer>
   </body>
 </html>

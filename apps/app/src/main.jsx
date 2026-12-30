@@ -1376,8 +1376,12 @@ function PainelGeral() {
     carregar();
   }
   async function status(x, novo) {
-    if (novo === 'suspenso' && !window.confirm(`Suspender ${x.nome}? Ela perde o acesso na hora.`)) return;
-    const r = await chamar(`/admin/geral/usuarios/${x.id}/status`, { method: 'PUT', body: { status: novo } });
+    let motivo;
+    if (novo === 'suspenso') {
+      if (!window.confirm(`Suspender ${x.nome}? Ela perde o acesso na hora e recebe um e-mail com 7 dias para contestar em contato@euescrevi.com.`)) return;
+      motivo = (window.prompt('Motivo (opcional; vai no e-mail para a pessoa):') || '').trim() || undefined;
+    }
+    const r = await chamar(`/admin/geral/usuarios/${x.id}/status`, { method: 'PUT', body: { status: novo, motivo } });
     if (!r.ok) setMsg(r.dados.erro || 'Erro.');
     carregar();
   }
@@ -1754,6 +1758,9 @@ function App() {
           <Convites />
         </>
       )}
+      <p style={{ fontSize: 13, color: '#777', marginTop: 32 }}>
+        O Eu escrevi está em fase inicial: se encontrar algo estranho, nos avise. <a href="https://euescrevi.com/faq/">Ajuda, regras da comunidade e contato</a>
+      </p>
     </main>
   );
 }

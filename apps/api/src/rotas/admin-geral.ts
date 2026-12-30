@@ -64,11 +64,18 @@ adminGeral.put('/usuarios/:id{[0-9]+}/status', async (c) => {
   const corpo = z.object({ status: z.enum(['ativo', 'suspenso']), motivo: z.string().trim().max(200).optional() }).safeParse(await c.req.json().catch(() => null));
   if (!corpo.success) return c.json({ erro: 'Dados inválidos.' }, 400);
   if (id === u.id) return c.json({ erro: 'Você não pode suspender a si mesma.' }, 400);
-  const [alvo] = await getPool().query<RowDataPacket[]>('SELECT role, status FROM users WHERE id = ?', [id]);
+  const [alvo] = await getPool().query<RowDataPacket[]>('SELECT role, status, email, display_name FROM users WHERE id = ?', [id]);
   if (!alvo[0] || alvo[0].status === 'excluido') return c.json({ erro: 'Pessoa não encontrada.' }, 404);
   if (alvo[0].role === 'admin') return c.json({ erro: 'Uma administradora não pode ser suspensa por aqui.' }, 400);
   await getPool().query('UPDATE users SET status = ? WHERE id = ?', [corpo.data.status, id]);
   if (corpo.data.status === 'suspenso') await getPool().query('DELETE FROM sessions WHERE user_id = ?', [id]);
+  if (corpo.data.status === 'suspenso' && alvo[0].status !== 'suspenso') {
+    await enviarEmail(
+      alvo[0].email as string,
+      'Sua conta no Eu escrevi foi suspensa',
+      `Olá, ${alvo[0].display_name}.\n\nSua conta foi suspensa por não seguir as regras da comunidade (https://euescrevi.com/faq/#regras).${corpo.data.motivo ? `\n\nMotivo informado: ${corpo.data.motivo}` : ''}\n\nSe você acredita que houve um engano, você tem 7 dias para contestar escrevendo para contato@euescrevi.com. Vamos analisar com carinho.`,
+    );
+  }
   await auditar(u.id, corpo.data.status === 'suspenso' ? 'usuario_suspenso' : 'usuario_reativado', 'user', id, corpo.data.motivo);
   return c.json({ ok: true });
 });
