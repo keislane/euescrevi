@@ -1098,7 +1098,7 @@ function Estante() {
   return (
     <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
       <h2>Na sua estante</h2>
-      <p>{[['livros', 'Livros'], ['filmes', 'Filmes'], ['musicas', 'Músicas']].map(([c, n]) => <button key={c} disabled={c === cat} onClick={() => setCat(c)}>{n}</button>)}</p>
+      <p>{[['livros', 'Livros'], ['filmes', 'Filmes e séries'], ['musicas', 'Músicas']].map(([c, n]) => <button key={c} disabled={c === cat} onClick={() => setCat(c)}>{n}</button>)}</p>
       <BuscaObra categoria={cat} rotuloAcao={[[FEITO[cat], (o) => guardar(o, 'feito')], [QUERO[cat], (o) => guardar(o, 'quero')], ['♡ Favoritar', async (o) => { const r = await chamar('/estante/favorito', { method: 'POST', body: { ref: o.ref } }); setMsg(r.ok ? 'Adicionado aos favoritos.' : r.dados.erro || 'Erro.'); carregar(); }]]} />
       {msg && <p>{msg}</p>}
       {dados && (
