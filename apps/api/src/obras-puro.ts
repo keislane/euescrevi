@@ -60,6 +60,18 @@ export function lerOpenLibrary(json: any): Obra[] {
   return r;
 }
 
+/** Título brasileiro a partir de /movie|tv/{id}/translations (ou null se não houver). */
+export function tituloBrasileiro(json: any): string | null {
+  const lista: any[] = Array.isArray(json?.translations) ? json.translations : [];
+  const br = lista.find((t) => t?.iso_3166_1 === 'BR' && t?.iso_639_1 === 'pt');
+  return limpar(br?.data?.title ?? br?.data?.name, 250);
+}
+
+/** Resultado do TMDB que ainda está com o título original e pode ter tradução brasileira. */
+export function precisaTraduzir(d: any): boolean {
+  return (d?.media_type === 'movie' || d?.media_type === 'tv') && d.original_language !== 'pt' && (d.title ?? d.name) === (d.original_title ?? d.original_name);
+}
+
 export function lerTmdb(json: any): Obra[] {
   const res: any[] = Array.isArray(json?.results) ? json.results : [];
   const r: Obra[] = [];

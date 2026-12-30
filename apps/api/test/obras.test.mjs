@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assinarObra, chaveObra, lerMusicBrainz, lerOpenLibrary, lerReferencia, lerTmdb } from '../dist/obras-puro.js';
+import { assinarObra, chaveObra, lerMusicBrainz, lerOpenLibrary, lerReferencia, lerTmdb, precisaTraduzir, tituloBrasileiro } from '../dist/obras-puro.js';
 
 test('chave ignora acentos, maiúsculas e pontuação', () => {
   assert.equal(chaveObra('Dom Casmurro!', 'Machado de Assis'), chaveObra('dom  casmurro', 'machado de ássis'));
@@ -44,4 +44,13 @@ test('Open Library: prefere o título da edição em português', () => {
   ] });
   assert.equal(r[0].titulo, 'Harry Potter e a Pedra Filosofal');
   assert.equal(r[1].titulo, 'Only English');
+});
+
+test('TMDB: título brasileiro quando o resultado veio com o original', () => {
+  assert.equal(precisaTraduzir({ media_type: 'movie', title: 'Home Alone', original_title: 'Home Alone', original_language: 'en' }), true);
+  assert.equal(precisaTraduzir({ media_type: 'movie', title: 'Esqueceram de Mim', original_title: 'Home Alone', original_language: 'en' }), false);
+  assert.equal(precisaTraduzir({ media_type: 'movie', title: 'Cidade de Deus', original_title: 'Cidade de Deus', original_language: 'pt' }), false);
+  const t = { translations: [{ iso_3166_1: 'PT', iso_639_1: 'pt', data: { title: 'Sozinho em Casa' } }, { iso_3166_1: 'BR', iso_639_1: 'pt', data: { title: 'Esqueceram de Mim' } }] };
+  assert.equal(tituloBrasileiro(t), 'Esqueceram de Mim');
+  assert.equal(tituloBrasileiro({ translations: [] }), null);
 });

@@ -1,5 +1,5 @@
 import { cfg } from './config.js';
-import { lerMusicBrainz, lerOpenLibrary, lerTmdb, type CategoriaObra, type Obra } from './obras-puro.js';
+import { lerMusicBrainz, lerOpenLibrary, lerTmdb, precisaTraduzir, tituloBrasileiro, type CategoriaObra, type Obra } from './obras-puro.js';
 
 const UA = 'EuEscrevi/1.0 (https://euescrevi.com)';
 const cache = new Map<string, { ate: number; dados: Obra[] }>();
@@ -44,7 +44,23 @@ export async function buscarObras(categoria: CategoriaObra, q: string): Promise<
     u.searchParams.set('query', termo);
     u.searchParams.set('language', 'pt-BR');
     u.searchParams.set('include_adult', 'false');
-    dados = lerTmdb(await buscarJson(u.toString(), { Authorization: `Bearer ${cfg.tmdbToken}` })).slice(0, 10);
+    const auth = { Authorization: `Bearer ${cfg.tmdbToken}` };
+    const bruto = await buscarJson(u.toString(), auth);
+    // Se o TMDB devolveu o título original (comum em filmes conhecidos no Brasil com outro nome), tentamos a tradução brasileira.
+    if (Array.isArray(bruto?.results)) {
+      bruto.results = bruto.results.slice(0, 10);
+      await Promise.all(
+        bruto.results.filter(precisaTraduzir).map(async (d: any) => {
+          try {
+            const t = tituloBrasileiro(await buscarJson(`https://api.themoviedb.org/3/${d.media_type}/${d.id}/translations`, auth));
+            if (t) d.media_type === 'tv' ? (d.name = t) : (d.title = t);
+          } catch {
+            /* mantém o título original */
+          }
+        }),
+      );
+    }
+    dados = lerTmdb(bruto).slice(0, 10);
   } else {
     const u = new URL('https://musicbrainz.org/ws/2/recording');
     u.searchParams.set('query', termo);
