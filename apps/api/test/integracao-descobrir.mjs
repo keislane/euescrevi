@@ -103,4 +103,19 @@ ok(await pedir(`/estante/item/${item.id}`, { metodo: 'DELETE', cookie: B })); //
 assert.equal((await pedir('/estante/livros', { cookie: A })).dados.colecoes[1].itens.length, 1);
 ok(await pedir(`/estante/item/${item.id}`, { metodo: 'DELETE', cookie: A }));
 assert.equal((await pedir('/estante/filmes', { cookie: A })).dados.colecoes[0].nome, 'Já assisti');
+// Favoritos (pessoais) e "Quero" a partir de uma recomendação
+const busca2 = await pedir('/descobrir/buscar?categoria=musicas&q=Fav', { cookie: A });
+const rf = await pedir('/descobrir/recomendar', { metodo: 'POST', cookie: A, corpo: { ref: busca2.dados.obras[0].ref } });
+ok(rf, 201);
+assert.equal((await pedir(`/estante/favorito/de-obra/${rf.dados.id}`, { metodo: 'POST', cookie: B })).dados.favorito, true);
+ok(await pedir(`/estante/de-obra/${rf.dados.id}`, { metodo: 'POST', cookie: B, corpo: { colecao: 'quero' } }), 201);
+let lista = (await pedir('/descobrir/categoria/musicas', { cookie: B })).dados.obras.find((x) => x.id === rf.dados.id);
+assert.equal(lista.euFavorito, true);
+assert.equal(lista.minhaColecao, 'quero');
+let eb = (await pedir('/estante/musicas', { cookie: B })).dados;
+assert.equal(eb.favoritos.length, 1);
+assert.equal(eb.colecoes[1].itens.length, 1);
+assert.equal((await pedir('/estante/musicas', { cookie: A })).dados.favoritos.length, 0, 'favoritos são pessoais');
+assert.equal((await pedir(`/estante/favorito/de-obra/${rf.dados.id}`, { metodo: 'POST', cookie: B })).dados.favorito, false);
+assert.equal((await pedir('/estante/musicas', { cookie: B })).dados.favoritos.length, 0);
 console.log('Descobrir OK');

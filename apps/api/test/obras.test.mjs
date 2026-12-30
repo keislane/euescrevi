@@ -35,3 +35,13 @@ test('referência assinada: adulterar invalida', () => {
   assert.equal(lerReferencia(`${falso}.${sig}`, 'segredo'), null);
   assert.equal(lerReferencia('lixo', 'segredo'), null);
 });
+
+test('Open Library: prefere o título da edição em português', () => {
+  const r = lerOpenLibrary({ docs: [
+    { key: '/works/OL2W', title: "Harry Potter and the Philosopher's Stone", author_name: ['J. K. Rowling'], first_publish_year: 1997,
+      editions: { docs: [{ key: '/books/OL9M', title: 'Harry Potter e a Pedra Filosofal', language: ['por'] }] } },
+    { key: '/works/OL3W', title: 'Only English', editions: { docs: [{ title: 'Only English Ed', language: ['eng'] }] } },
+  ] });
+  assert.equal(r[0].titulo, 'Harry Potter e a Pedra Filosofal');
+  assert.equal(r[1].titulo, 'Only English');
+});

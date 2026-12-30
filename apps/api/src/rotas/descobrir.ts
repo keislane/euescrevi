@@ -59,14 +59,17 @@ async function listar(cat: CategoriaObra, userId: number, apenasId?: number) {
             EXISTS(SELECT 1 FROM work_ups u WHERE u.work_id = w.id AND u.user_id = ?) AS eu_up,
             (SELECT texto FROM work_endorsements e WHERE e.work_id = w.id AND e.user_id = ?) AS meu_texto,
             EXISTS(SELECT 1 FROM work_endorsements e WHERE e.work_id = w.id AND e.user_id = ?) AS eu_recomendo,
+            EXISTS(SELECT 1 FROM shelf_favorites f WHERE f.user_id = ? AND f.categoria = w.categoria AND f.chave = w.chave) AS eu_fav,
+            (SELECT colecao FROM shelf_items si WHERE si.user_id = ? AND si.categoria = w.categoria AND si.chave = w.chave) AS minha_colecao,
             (SELECT display_name FROM users x WHERE x.id = w.created_by) AS quem
        FROM works w WHERE w.categoria = ? AND w.oculta = 0 ${apenasId ? 'AND w.id = ?' : ''}
       ORDER BY ups DESC, w.id DESC LIMIT 100`,
-    apenasId ? [userId, userId, userId, cat, apenasId] : [userId, userId, userId, cat],
+    apenasId ? [userId, userId, userId, userId, userId, cat, apenasId] : [userId, userId, userId, userId, userId, cat],
   );
   return r.map((x) => ({
     id: Number(x.id), titulo: x.titulo as string, autor: x.autor as string | null, ano: x.ano as number | null,
     ups: Number(x.ups), comentarios: Number(x.comentarios), euUp: Boolean(x.eu_up), euRecomendo: Boolean(x.eu_recomendo) || x.created_by === userId,
+    euFavorito: Boolean(x.eu_fav), minhaColecao: (x.minha_colecao as string | null) ?? null,
     recomendadaPor: (x.quem as string | null) ?? null,
   }));
 }

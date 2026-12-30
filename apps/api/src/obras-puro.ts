@@ -47,9 +47,13 @@ export function lerOpenLibrary(json: any): Obra[] {
   const docs: any[] = Array.isArray(json?.docs) ? json.docs : [];
   const r: Obra[] = [];
   for (const d of docs) {
-    const titulo = limpar(d?.title, 250);
     const id = limpar(d?.key, 60);
-    if (!titulo || !id) continue;
+    if (!id) continue;
+    // O título do "work" costuma estar em inglês. Se houver edição em português, usamos o título dela.
+    const edicoes: any[] = Array.isArray(d?.editions?.docs) ? d.editions.docs : [];
+    const emPt = edicoes.find((e) => Array.isArray(e?.language) && e.language.includes('por') && limpar(e?.title, 250));
+    const titulo = limpar(emPt?.title, 250) ?? limpar(d?.title, 250);
+    if (!titulo) continue;
     const autor = Array.isArray(d.author_name) ? limpar(d.author_name.slice(0, 3).join(', '), 250) : null;
     r.push({ categoria: 'livros', fonte: 'openlibrary', fonteId: id, titulo, autor, ano: anoDe(d.first_publish_year) });
   }

@@ -35,7 +35,8 @@ export async function buscarObras(categoria: CategoriaObra, q: string): Promise<
     const u = new URL('https://openlibrary.org/search.json');
     u.searchParams.set('q', termo);
     u.searchParams.set('limit', '10');
-    u.searchParams.set('fields', 'key,title,author_name,first_publish_year');
+    u.searchParams.set('fields', 'key,title,author_name,first_publish_year,editions,editions.title,editions.language');
+    u.searchParams.set('lang', 'pt');
     dados = lerOpenLibrary(await buscarJson(u.toString()));
   } else if (categoria === 'filmes') {
     if (!cfg.tmdbToken) throw new BuscaIndisponivel('A busca de filmes e séries ainda não está configurada.');

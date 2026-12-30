@@ -928,6 +928,9 @@ function PainelMissoes() {
 }
 
 const ROTULO_CAT = { livros: 'Livros', musicas: 'Músicas', filmes: 'Vale a pena ver' };
+const QUERO = { livros: 'Quero ler', musicas: 'Quero ouvir', filmes: 'Quero assistir' };
+const FEITO = { livros: 'Já li', musicas: 'Já ouvi', filmes: 'Já assisti' };
+const avisarEstante = () => window.dispatchEvent(new Event('estante-mudou'));
 
 function PreviaPublica() {
   const [cat, setCat] = React.useState(null);
@@ -1026,7 +1029,12 @@ function Descobrir() {
   }
   async function estante(id, colecao) {
     const r = await chamar(`/estante/de-obra/${id}`, { method: 'POST', body: { colecao } });
-    setMsg(r.ok ? 'Guardado na sua estante.' : r.dados.erro || 'Erro.');
+    setMsg(r.ok ? `Guardado em "${colecao === 'quero' ? QUERO[cat] : FEITO[cat]}" na sua estante.` : r.dados.erro || 'Erro.');
+    if (r.ok) { avisarEstante(); carregar(); if (det) abrirObra(id); }
+  }
+  async function favoritar(id) {
+    const r = await chamar(`/estante/favorito/de-obra/${id}`, { method: 'POST' });
+    if (r.ok) { setMsg(r.dados.favorito ? 'Adicionado aos seus favoritos.' : 'Removido dos favoritos.'); avisarEstante(); carregar(); if (det) abrirObra(id); }
   }
 
   return (
@@ -1041,7 +1049,10 @@ function Descobrir() {
       {obras.map((o) => (
         <p key={o.id}>
           <strong>{o.titulo}</strong>{o.autor ? ` — ${o.autor}` : ''}{o.ano ? ` (${o.ano})` : ''} · {o.ups} UPs · {o.comentarios} comentários{' '}
-          <button onClick={() => up(o.id)}>{o.euUp ? 'Tirar UP' : 'UP'}</button> <button onClick={() => abrirObra(o.id)}>Abrir</button>
+          <button onClick={() => up(o.id)}>{o.euUp ? 'Tirar UP' : 'UP'}</button>{' '}
+          <button onClick={() => favoritar(o.id)}>{o.euFavorito ? '♥ Favorito' : '♡ Favoritar'}</button>{' '}
+          <button onClick={() => estante(o.id, 'quero')} disabled={o.minhaColecao === 'quero'}>{o.minhaColecao === 'quero' ? 'Salvo' : 'Salvar'}</button>{' '}
+          <button onClick={() => abrirObra(o.id)}>Abrir</button>
         </p>
       ))}
       {det && (
@@ -1051,8 +1062,9 @@ function Descobrir() {
           {det.recomendacoes.map((r, i) => <p key={i}>👍 {r.nome}{r.texto ? `: ${r.texto}` : ''}</p>)}
           <p>
             <button onClick={() => tambem(det.obra.id)}>Eu também recomendo</button>{' '}
-            <button onClick={() => estante(det.obra.id, 'quero')}>Quero (estante)</button>{' '}
-            <button onClick={() => estante(det.obra.id, 'feito')}>Já fiz (estante)</button>
+            <button onClick={() => favoritar(det.obra.id)}>{det.obra.euFavorito ? '♥ Favorito' : '♡ Favoritar'}</button>{' '}
+            <button onClick={() => estante(det.obra.id, 'quero')} disabled={det.obra.minhaColecao === 'quero'}>{det.obra.minhaColecao === 'quero' ? `Salvo (${QUERO[cat]})` : `Salvar (${QUERO[cat]})`}</button>{' '}
+            <button onClick={() => estante(det.obra.id, 'feito')} disabled={det.obra.minhaColecao === 'feito'}>{FEITO[cat]}</button>
           </p>
           <h4>Comentários</h4>
           {det.comentarios.map((k) => <p key={k.id}><strong>{k.nome}</strong>: {k.texto}{k.meu && <> <button onClick={async () => { await chamar(`/descobrir/comentarios/${k.id}`, { method: 'DELETE' }); abrirObra(det.obra.id); carregar(); }}>Apagar</button></>}</p>)}
@@ -1073,6 +1085,10 @@ function Estante() {
   const [msg, setMsg] = React.useState('');
   const carregar = React.useCallback(async () => { const r = await chamar(`/estante/${cat}`); if (r.ok) setDados(r.dados); }, [cat]);
   React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
+  React.useEffect(() => {
+    window.addEventListener('estante-mudou', carregar);
+    return () => window.removeEventListener('estante-mudou', carregar);
+  }, [carregar]);
   if (!aberto) return <p><button onClick={() => setAberto(true)}>Na sua estante</button></p>;
   async function guardar(o, colecao) {
     const r = await chamar('/estante', { method: 'POST', body: { ref: o.ref, colecao } });
@@ -1083,8 +1099,17 @@ function Estante() {
     <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
       <h2>Na sua estante</h2>
       <p>{[['livros', 'Livros'], ['filmes', 'Filmes'], ['musicas', 'Músicas']].map(([c, n]) => <button key={c} disabled={c === cat} onClick={() => setCat(c)}>{n}</button>)}</p>
-      <BuscaObra categoria={cat} rotuloAcao={[['Já fiz', (o) => guardar(o, 'feito')], ['Quero', (o) => guardar(o, 'quero')]]} />
+      <BuscaObra categoria={cat} rotuloAcao={[[FEITO[cat], (o) => guardar(o, 'feito')], [QUERO[cat], (o) => guardar(o, 'quero')], ['♡ Favoritar', async (o) => { const r = await chamar('/estante/favorito', { method: 'POST', body: { ref: o.ref } }); setMsg(r.ok ? 'Adicionado aos favoritos.' : r.dados.erro || 'Erro.'); carregar(); }]]} />
       {msg && <p>{msg}</p>}
+      {dados && (
+        <div>
+          <h3>Favoritos ({dados.favoritos.length})</h3>
+          {dados.favoritos.map((i) => (
+            <p key={i.id}>♥ {i.titulo}{i.autor ? ` — ${i.autor}` : ''}{i.ano ? ` (${i.ano})` : ''}{' '}
+              <button onClick={async () => { await chamar(`/estante/favorito/${i.id}`, { method: 'DELETE' }); carregar(); }}>Remover</button></p>
+          ))}
+        </div>
+      )}
       {dados && dados.colecoes.map((col) => (
         <div key={col.chave}>
           <h3>{col.nome} ({col.itens.length})</h3>

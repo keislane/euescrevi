@@ -520,4 +520,25 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '013_favoritos',
+    statements: [
+      // Favoritos pessoais (privados), independentes das coleções "Quero" e "Já fiz".
+      `CREATE TABLE IF NOT EXISTS shelf_favorites (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         user_id BIGINT UNSIGNED NOT NULL,
+         categoria ENUM('livros','musicas','filmes') NOT NULL,
+         fonte VARCHAR(20) NOT NULL,
+         fonte_id VARCHAR(100) NOT NULL,
+         chave VARCHAR(255) NOT NULL,
+         titulo VARCHAR(250) NOT NULL,
+         autor VARCHAR(250) NULL,
+         ano SMALLINT UNSIGNED NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         UNIQUE KEY ux_fav (user_id, categoria, chave),
+         KEY ix_fav_list (user_id, categoria, id),
+         CONSTRAINT fk_fav_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+    ],
+  },
 ];
