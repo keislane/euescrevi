@@ -38,15 +38,25 @@ function dataParaIso(br) {
 }
 
 const DOMINIOS_COMUNS = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.com.br', 'icloud.com', 'uol.com.br', 'bol.com.br', 'terra.com.br', 'live.com', 'msn.com', 'proton.me', 'protonmail.com'];
-const ERROS_COMUNS = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmil.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.com.br': 'gmail.com', 'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmil.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com', 'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'icloud.con': 'icloud.com' };
+function distanciaTexto(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
 
-// Campo de e-mail: sugere os provedores mais comuns depois do "@" e avisa (sem bloquear) quando o domínio parece um erro de digitação.
-function CampoEmail({ rotulo = 'E-mail', value, onChange, ...props }) {
+// Campo de e-mail: sugere provedores comuns depois do "@" e, se o domínio for quase igual a um famoso (gnail.com, gmial.com…),
+// pergunta "Você quis dizer…?". A pessoa corrige com um toque, ou confirma que está certo (o servidor também confere).
+function CampoEmail({ rotulo = 'E-mail', value, onChange, confirmado = false, aoConfirmar, ...props }) {
   const id = React.useId();
   const [local, dominio = ''] = value.split('@');
+  const dom = dominio.toLowerCase();
   const tem = value.includes('@');
-  const opcoes = tem ? DOMINIOS_COMUNS.filter((d) => d.startsWith(dominio.toLowerCase()) && d !== dominio.toLowerCase()).slice(0, 6) : [];
-  const certo = tem ? ERROS_COMUNS[dominio.toLowerCase()] : null;
+  const opcoes = tem ? DOMINIOS_COMUNS.filter((d) => d.startsWith(dom) && d !== dom).slice(0, 6) : [];
+  const certo = tem && dom.includes('.') && !DOMINIOS_COMUNS.includes(dom) ? DOMINIOS_COMUNS.find((d) => distanciaTexto(dom, d) === 1) : null;
   return (
     <>
       <label>
@@ -54,7 +64,12 @@ function CampoEmail({ rotulo = 'E-mail', value, onChange, ...props }) {
         <input style={estilo.campo} type="email" list={id} autoComplete="email" inputMode="email" pattern="[^\s@]+@[^\s@]+\.[^\s@.]{2,}" title="Digite o e-mail completo, por exemplo nome@gmail.com" value={value} onChange={onChange} {...props} />
         <datalist id={id}>{opcoes.map((d) => <option key={d} value={`${local}@${d}`} />)}</datalist>
       </label>
-      {certo && <small>Você quis dizer <button type="button" onClick={() => onChange({ target: { value: `${local}@${certo}` } })}>{local}@{certo}</button>?</small>}
+      {certo && !confirmado && (
+        <small>
+          Você quis dizer <button type="button" onClick={() => onChange({ target: { value: `${local}@${certo}` } })}>{local}@{certo}</button>?{' '}
+          {aoConfirmar && <button type="button" onClick={aoConfirmar}>Está certo, manter {value}</button>}
+        </small>
+      )}
     </>
   );
 }
@@ -91,7 +106,7 @@ function Entrar({ aoEntrar }) {
 
 function Cadastro({ aoEntrar }) {
   const codigoDaUrl = new URLSearchParams(location.search).get('convite') || '';
-  const [f, setF] = React.useState({ codigo: codigoDaUrl, username: '', nome: '', sobrenome: '', email: '', senha: '', nascimento: '', maiorDeIdade: false });
+  const [f, setF] = React.useState({ codigo: codigoDaUrl, username: '', nome: '', sobrenome: '', email: '', senha: '', nascimento: '', maiorDeIdade: false, emailConfirmado: false });
   const [erro, setErro] = React.useState('');
   const muda = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   async function enviar(e) {
@@ -114,7 +129,7 @@ function Cadastro({ aoEntrar }) {
       <Campo rotulo="@usuário" value={f.username} onChange={muda('username')} />
       <Campo rotulo="Nome" value={f.nome} maxLength={30} onChange={muda('nome')} />
       <Campo rotulo="Sobrenome" value={f.sobrenome} maxLength={30} onChange={muda('sobrenome')} />
-      <CampoEmail value={f.email} onChange={muda('email')} />
+      <CampoEmail value={f.email} onChange={(e) => setF({ ...f, email: e.target.value, emailConfirmado: false })} confirmado={f.emailConfirmado} aoConfirmar={() => setF({ ...f, emailConfirmado: true })} />
       <Campo rotulo="Senha (mínimo 10 caracteres)" type="password" value={f.senha} onChange={muda('senha')} />
       <Campo
         rotulo="Data de nascimento (dia/mês/ano)"
@@ -1347,21 +1362,21 @@ function PainelDescobrir() {
 
 function PedirConvite() {
   const [aberto, setAberto] = React.useState(false);
-  const [f, setF] = React.useState({ email: '', nome: '', sobrenome: '', maiorDeIdade: false, mensagem: '' });
+  const [f, setF] = React.useState({ email: '', nome: '', sobrenome: '', maiorDeIdade: false, mensagem: '', emailConfirmado: false });
   const [msg, setMsg] = React.useState('');
   const [erro, setErro] = React.useState('');
   if (!aberto) return <p><button onClick={() => setAberto(true)}>Pedir convite</button></p>;
   async function enviar(e) {
     e.preventDefault();
     setErro(''); setMsg('');
-    const r = await chamar('/publico/pedido-convite', { method: 'POST', body: { email: f.email, nome: f.nome, sobrenome: f.sobrenome, maiorDeIdade: f.maiorDeIdade, mensagem: f.mensagem || undefined } });
+    const r = await chamar('/publico/pedido-convite', { method: 'POST', body: { email: f.email, nome: f.nome, sobrenome: f.sobrenome, maiorDeIdade: f.maiorDeIdade, mensagem: f.mensagem || undefined, emailConfirmado: f.emailConfirmado } });
     if (r.ok) setMsg(r.dados.mensagem); else setErro(r.dados.erro || 'Erro.');
   }
   return (
     <form onSubmit={enviar} style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
       <h2>Pedir convite</h2>
       <p>O Eu escrevi é por convite. Deixe seu e-mail e a administração avalia.</p>
-      <CampoEmail value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
+      <CampoEmail value={f.email} onChange={(e) => setF({ ...f, email: e.target.value, emailConfirmado: false })} confirmado={f.emailConfirmado} aoConfirmar={() => setF({ ...f, emailConfirmado: true })} required />
       <Campo rotulo="Nome" value={f.nome} maxLength={30} onChange={(e) => setF({ ...f, nome: e.target.value })} required />
       <Campo rotulo="Sobrenome" value={f.sobrenome} maxLength={30} onChange={(e) => setF({ ...f, sobrenome: e.target.value })} required />
       <Campo rotulo="Mensagem (opcional)" value={f.mensagem} maxLength={500} onChange={(e) => setF({ ...f, mensagem: e.target.value })} />

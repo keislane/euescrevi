@@ -72,11 +72,13 @@ assert.equal((await pedir('/notificacoes', { cookie: ana.cookie })).dados.notifi
 const sem = (await pedir('/eu', { cookie: bia.cookie })).dados.usuario;
 assert.equal(sem.faltaSobrenome, false);
 // Caixa de contato: e-mail obrigatório; robô (campo-isca) é ignorado; sem SMTP no teste devolve 503 amigável
-ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { mensagem: 'Olá, tudo bem?' } }), 400);
-ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'ruim', mensagem: 'Olá, tudo bem?' } }), 400);
-ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'c@exemplo.com', mensagem: 'oi' } }), 400);
-ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'bot@exemplo.com', mensagem: 'spam spam', site: 'http://x' } }), 200);
-const envio = await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'c@exemplo.com', tipo: 'problema', mensagem: 'Encontrei um erro aqui.' } });
+ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { nome: 'C', mensagem: 'Olá, tudo bem?' } }), 400);
+ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { nome: 'C', email: 'ruim', mensagem: 'Olá, tudo bem?' } }), 400);
+ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { nome: 'C', email: 'c@exemplo.com', mensagem: 'oi' } }), 400);
+ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { nome: 'B', email: 'bot@exemplo.com', mensagem: 'spam spam', site: 'http://x' } }), 200);
+const envio = await pedir('/publico/contato', { metodo: 'POST', corpo: { nome: 'C', email: 'c@exemplo.com', tipo: 'problema', mensagem: 'Encontrei um erro aqui.' } });
+ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { nome: 'C', mensagem: 'Olá, tudo bem?', email: 'c@gnail.com' } }), 400); // quase gmail: pede confirmação
+ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { mensagem: 'Olá, tudo bem?', email: 'c@exemplo.com' } }), 400); // nome obrigatório
 assert.ok([201, 503].includes(envio.status), String(envio.status));
 ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'joice@e', nome: 'J', sobrenome: 'K', maiorDeIdade: true } }), 400); // domínio incompleto
 // Contato logado usa o e-mail da própria conta (não precisa digitar)
@@ -97,4 +99,8 @@ ok(await pedir(`/admin/geral/exclusoes/${nova.id}/aprovar`, { metodo: 'POST', co
 ok(await pedir(`/admin/geral/exclusoes/${nova.id}/aprovar`, { metodo: 'POST', cookie: ana.cookie }));
 ok(await pedir('/eu', { cookie: nv.cookie }), 401);
 assert.equal((await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'nova', senha: 'senha-bem-longa-1' } })).status, 401);
+const sug = await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'q@gnail.com', nome: 'Q', sobrenome: 'R', maiorDeIdade: true } });
+assert.equal(sug.status, 400);
+assert.equal(sug.dados.sugestao, 'q@gmail.com');
+ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'q@gnail.com', nome: 'Q', sobrenome: 'R', maiorDeIdade: true, emailConfirmado: true } }), 201);
 console.log('Geral OK');

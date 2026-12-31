@@ -5,7 +5,7 @@ import { cfg } from '../config.js';
 import { cifrar, conferirSenha, hashSenha, iguaisSemVazar, sha256, tokenAleatorio } from '../crypto.js';
 import { getPool } from '../db.js';
 import { enviarEmail } from '../email.js';
-import { emailSchema } from '../email-valido.js';
+import { conferirEmail, emailSchema } from '../email-valido.js';
 import { dataValida, hojeBrasilia, idadeEm } from '../idade.js';
 import { permitir } from '../limite.js';
 import { log } from '../log.js';
@@ -27,6 +27,7 @@ const cadastroSchema = z.object({
   senha: z.string().min(10, 'A senha deve ter pelo menos 10 caracteres.').max(128, 'A senha é longa demais.'),
   nascimento: z.string().refine(dataValida, 'Data de nascimento inválida.'),
   maiorDeIdade: z.literal(true, { message: 'Confirme que você tem 18 anos ou mais.' }),
+  emailConfirmado: z.boolean().optional(),
 });
 
 const MSG_CONVITE = 'Convite inválido ou expirado.';
@@ -45,6 +46,9 @@ auth.post('/cadastro', async (c) => {
   if (idadeEm(d.nascimento, hojeBrasilia()) < 18) {
     return c.json({ erro: 'O Eu escrevi é para maiores de 18 anos.' }, 403);
   }
+
+  const problema = await conferirEmail(d.email, d.emailConfirmado);
+  if (problema) return c.json(problema, 400);
 
   const hashDaSenha = await hashSenha(d.senha);
   const nascimentoCifrado = cifrar(d.nascimento, process.env.BIRTHDATE_ENCRYPTION_KEY);

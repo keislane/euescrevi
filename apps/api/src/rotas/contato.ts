@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { enviarEmail } from '../email.js';
-import { emailSchema } from '../email-valido.js';
+import { conferirEmail, emailSchema } from '../email-valido.js';
 import { permitir } from '../limite.js';
 import { ipDe, usuarioAtual } from '../sessao.js';
 import { log } from '../log.js';
@@ -12,7 +12,8 @@ export const EMAIL_CONTATO = process.env.CONTATO_EMAIL || 'contato@euescrevi.com
 const TIPOS: Record<string, string> = { suporte: 'Suporte', sugestao: 'Sugestão', problema: 'Problema encontrado', outro: 'Outro assunto' };
 
 const schema = z.object({
-  nome: z.string().trim().max(80).optional(),
+  nome: z.string().trim().min(1, 'Informe seu nome.').max(80),
+  emailConfirmado: z.boolean().optional(),
   email: emailSchema,
   tipo: z.enum(['suporte', 'sugestao', 'problema', 'outro']).default('suporte'),
   mensagem: z.string().trim().min(5, 'Escreva sua mensagem.').max(3000, 'A mensagem pode ter até 3000 caracteres.'),
@@ -30,12 +31,16 @@ contato.post('/', async (c) => {
   if (!permitir(`contato-ip:${ipDe(c)}`, 5, 3600_000) || !permitir(`contato:${r.data.email}`, 3, 24 * 3600_000)) {
     return c.json({ erro: 'Você já enviou algumas mensagens. Tente novamente mais tarde.' }, 429);
   }
+  if (!logado) {
+    const problema = await conferirEmail(r.data.email, r.data.emailConfirmado);
+    if (problema) return c.json(problema, 400);
+  }
   const assunto = `[Eu escrevi] ${TIPOS[r.data.tipo]}`;
-  const texto = `De: ${r.data.nome || '(sem nome)'} <${r.data.email}>\nTipo: ${TIPOS[r.data.tipo]}\n\n${r.data.mensagem}`;
+  const texto = `De: ${r.data.nome} <${r.data.email}>\nTipo: ${TIPOS[r.data.tipo]}\n\n${r.data.mensagem}`;
   const ok = await enviarEmail(EMAIL_CONTATO, assunto, texto, { replyTo: r.data.email, semAssinatura: true });
   if (!ok) {
     log.warn('Mensagem de contato não enviada.');
     return c.json({ erro: `Não foi possível enviar agora. Escreva direto para ${EMAIL_CONTATO}.` }, 503);
   }
-  return c.json({ ok: true, mensagem: 'Mensagem enviada! Respondemos em até 7 dias.' }, 201);
+  return c.json({ ok: true, mensagem: 'Mensagem enviada! Responderemos em até 7 dias.' }, 201);
 });

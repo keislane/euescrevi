@@ -167,17 +167,18 @@ const api = import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com';
     <h2 id="contato">Suporte, sugestões e contato</h2>
     <p>
       Precisa de ajuda, tem uma sugestão ou encontrou algo errado? Escreva para <a href="mailto:contato@euescrevi.com">contato@euescrevi.com</a>
-      ou use a caixa abaixo. <strong>Respondemos em até 7 dias.</strong>
+      ou use a caixa abaixo. <strong>Responderemos em até 7 dias.</strong>
     </p>
     <form id="form-contato" class="contato" data-api={api}>
-      <label for="c-nome">Seu nome (opcional)</label>
-      <input id="c-nome" name="nome" maxlength="80" autocomplete="name" />
+      <label for="c-nome">Seu nome</label>
+      <input id="c-nome" name="nome" required maxlength="80" autocomplete="name" />
       <div id="c-conta" hidden><p class="aviso">Você está conectado(a): vamos responder para o e-mail da sua conta, <strong id="c-conta-email"></strong>.</p></div>
       <div id="c-visitante">
         <label for="c-email">Seu e-mail (obrigatório, para respondermos)</label>
         <input id="c-email" name="email" type="email" required maxlength="190" autocomplete="email" inputmode="email" list="c-dominios" pattern="[^\s@]+@[^\s@]+\.[^\s@.]{2,}" title="Digite o e-mail completo, por exemplo nome@gmail.com" />
         <datalist id="c-dominios"></datalist>
         <small id="c-dica"></small>
+        <input type="hidden" name="emailConfirmado" id="c-conf" value="" />
       </div>
       <label for="c-tipo">Assunto</label>
       <select id="c-tipo" name="tipo">
@@ -200,29 +201,44 @@ const api = import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com';
     const lista = document.getElementById('c-dominios');
     const dica = document.getElementById('c-dica');
     const COMUNS = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.com.br', 'icloud.com', 'uol.com.br', 'bol.com.br', 'terra.com.br', 'live.com', 'msn.com', 'proton.me', 'protonmail.com'];
-    const ERROS: Record<string, string> = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmil.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.com.br': 'gmail.com', 'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmil.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com', 'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'icloud.con': 'icloud.com' };
-    // Sugere provedores comuns depois do "@" e avisa (sem bloquear) quando o domínio parece erro de digitação.
+    function dist(a: string, b: string): number {
+      const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+      for (let j = 0; j <= b.length; j++) d[0][j] = j;
+      for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+      return d[a.length][b.length];
+    }
+    let confirmado = false;
+    // Sugere provedores comuns depois do "@" e, se o domínio for quase igual a um famoso (gnail.com), pergunta "Você quis dizer…?".
     campo?.addEventListener('input', () => {
       if (!lista || !dica) return;
-      const [local, dom = ''] = campo.value.split('@');
-      const tem = campo.value.includes('@');
+      confirmado = false;
+      const [local, dom0 = ''] = campo.value.split('@');
+      const dom = dom0.toLowerCase();
       lista.innerHTML = '';
       dica.textContent = '';
-      if (!tem) return;
-      for (const d of COMUNS.filter((x) => x.startsWith(dom.toLowerCase()) && x !== dom.toLowerCase()).slice(0, 6)) {
+      if (!campo.value.includes('@')) return;
+      for (const d of COMUNS.filter((x) => x.startsWith(dom) && x !== dom).slice(0, 6)) {
         const o = document.createElement('option');
         o.value = `${local}@${d}`;
         lista.appendChild(o);
       }
-      const certo = ERROS[dom.toLowerCase()];
+      const certo = dom.includes('.') && !COMUNS.includes(dom) ? COMUNS.find((x) => dist(dom, x) === 1) : null;
       if (certo) {
-        dica.textContent = 'Você quis dizer ';
+        dica.append('Você quis dizer ');
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = `${local}@${certo}`;
         b.addEventListener('click', () => { campo.value = `${local}@${certo}`; dica.textContent = ''; });
         dica.appendChild(b);
-        dica.append('?');
+        dica.append('? ');
+        const ok = document.createElement('button');
+        ok.type = 'button';
+        ok.textContent = 'Está certo, manter';
+        ok.addEventListener('click', () => { confirmado = true; dica.textContent = ''; });
+        dica.appendChild(ok);
       }
     });
     // Quem está conectado(a) não precisa digitar o e-mail: usamos o da conta.
@@ -246,11 +262,13 @@ const api = import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com';
       e.preventDefault();
       if (!st) return;
       st.textContent = 'Enviando…';
-      const d = Object.fromEntries(new FormData(f).entries());
+      const d: Record<string, unknown> = Object.fromEntries(new FormData(f).entries());
+      delete d.emailConfirmado;
+      if (confirmado) d.emailConfirmado = true;
       try {
         const r = await fetch(`${f.dataset.api}/publico/contato`, { method: 'POST', credentials: logado ? 'include' : 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
         const j = await r.json().catch(() => ({}));
-        if (r.ok) { st.textContent = 'Mensagem enviada! Respondemos em até 7 dias.'; f.reset(); }
+        if (r.ok) { st.textContent = 'Mensagem enviada! Responderemos em até 7 dias.'; f.reset(); }
         else st.textContent = j.erro || 'Não foi possível enviar agora. Escreva para contato@euescrevi.com.';
       } catch {
         st.textContent = 'Não foi possível enviar agora. Escreva para contato@euescrevi.com.';
