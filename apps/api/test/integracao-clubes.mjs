@@ -135,4 +135,19 @@ assert.equal(fim.dados.ranking.length, 3); // Ana saiu antes do fim e não entra
 ok(await pedir(`/clubes/${F}/prorrogar`, { metodo: 'POST', cookie: bia.cookie }), 409);
 const meus = await pedir('/clubes/meus', { cookie: bia.cookie });
 assert.equal(meus.dados.encerrados.length, 1);
+// Mural: só participantes; reação alterna; comentário e remoção
+const MU = fim.dados.clube.id;
+const po = await pedir(`/clubes/${MU}/mural`, { metodo: 'POST', cookie: bia.cookie, corpo: { texto: 'Bom dia, pessoal!' } });
+ok(po, 201);
+ok(await pedir(`/clubes/${MU}/mural`, { cookie: ana.cookie }), 403); // Ana saiu do clube
+ok(await pedir(`/clubes/${MU}/mural/${po.dados.id}/reacao`, { metodo: 'PUT', cookie: bia.cookie, corpo: { emoji: '🎉' } }));
+ok(await pedir(`/clubes/${MU}/mural/${po.dados.id}/comentarios`, { metodo: 'POST', cookie: bia.cookie, corpo: { texto: 'Amém!' } }), 201);
+const lm = await pedir(`/clubes/${MU}/mural`, { cookie: bia.cookie });
+assert.equal(lm.dados.posts[0].reacoes['🎉'], 1);
+assert.equal(lm.dados.posts[0].comentarios.length, 1);
+assert.equal(lm.dados.posts[0].meu, true);
+ok(await pedir(`/clubes/${MU}/mural/${po.dados.id}/reacao`, { metodo: 'PUT', cookie: bia.cookie, corpo: { emoji: '🎉' } }));
+assert.equal((await pedir(`/clubes/${MU}/mural`, { cookie: bia.cookie })).dados.posts[0].reacoes['🎉'], 0);
+ok(await pedir(`/clubes/${MU}/mural/${po.dados.id}`, { metodo: 'DELETE', cookie: bia.cookie }));
+assert.equal((await pedir(`/clubes/${MU}/mural`, { cookie: bia.cookie })).dados.posts.length, 0);
 console.log('Clubes OK');

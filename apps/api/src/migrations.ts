@@ -592,4 +592,38 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '017_mural_clubes',
+    statements: [
+      // Mural do clube: recados curtos entre participantes, com reações e comentários.
+      `CREATE TABLE IF NOT EXISTS club_posts (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         club_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         texto VARCHAR(500) NOT NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         KEY ix_cp_club (club_id, id),
+         CONSTRAINT fk_cp_club FOREIGN KEY (club_id) REFERENCES clubs (id) ON DELETE CASCADE,
+         CONSTRAINT fk_cp_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+      `CREATE TABLE IF NOT EXISTS club_post_reactions (
+         post_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         emoji VARCHAR(8) NOT NULL,
+         PRIMARY KEY (post_id, user_id, emoji),
+         CONSTRAINT fk_cpr_post FOREIGN KEY (post_id) REFERENCES club_posts (id) ON DELETE CASCADE,
+         CONSTRAINT fk_cpr_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+      `CREATE TABLE IF NOT EXISTS club_post_comments (
+         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+         post_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         texto VARCHAR(300) NOT NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         KEY ix_cpc_post (post_id, id),
+         CONSTRAINT fk_cpc_post FOREIGN KEY (post_id) REFERENCES club_posts (id) ON DELETE CASCADE,
+         CONSTRAINT fk_cpc_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+    ],
+  },
 ];
