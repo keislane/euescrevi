@@ -83,6 +83,32 @@ adminGeral.post('/exclusoes/:id{[0-9]+}/recusar', async (c) => {
   return c.json({ ok: true });
 });
 
+/** Exclui uma conta de verdade (para limpar contas de teste ou atender um pedido por e-mail). */
+adminGeral.delete('/usuarios/:id{[0-9]+}', async (c) => {
+  const u = c.get('usuario');
+  const id = Number(c.req.param('id'));
+  if (id === u.id) return c.json({ erro: 'Você não pode excluir a si mesma.' }, 400);
+  const r = await excluirConta(id, u.id);
+  return r.ok ? c.json({ ok: true }) : c.json({ erro: r.erro }, 400);
+});
+
+/** Clubes de pessoas (o clube oficial não entra aqui). */
+adminGeral.get('/clubes', async (c) => {
+  const [r] = await getPool().query<RowDataPacket[]>(
+    `SELECT c.id, c.nome, c.status, c.privacidade, c.created_at, u.username AS criador,
+            (SELECT COUNT(*) FROM club_members m WHERE m.club_id = c.id) AS membros
+       FROM clubs c JOIN users u ON u.id = c.created_by ORDER BY c.id DESC LIMIT 300`);
+  return c.json({ clubes: r.map((x) => ({ id: Number(x.id), nome: x.nome, status: x.status, privacidade: x.privacidade, criador: x.criador, membros: Number(x.membros), criadoEm: new Date(x.created_at).toISOString() })) });
+});
+
+adminGeral.delete('/clubes/:id{[0-9]+}', async (c) => {
+  const id = Number(c.req.param('id'));
+  const [x] = await getPool().query<import('mysql2').ResultSetHeader>('DELETE FROM clubs WHERE id = ?', [id]);
+  if (x.affectedRows === 0) return c.json({ erro: 'Clube não encontrado.' }, 404);
+  await auditar(c.get('usuario').id, 'clube_excluido', 'club', id);
+  return c.json({ ok: true });
+});
+
 /** Suspender ou reativar. A pessoa suspensa perde o acesso na hora. */
 adminGeral.put('/usuarios/:id{[0-9]+}/status', async (c) => {
   const u = c.get('usuario');

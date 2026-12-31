@@ -103,4 +103,12 @@ const sug = await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { em
 assert.equal(sug.status, 400);
 assert.equal(sug.dados.sugestao, 'q@gmail.com');
 ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'q@gnail.com', nome: 'Q', sobrenome: 'R', maiorDeIdade: true, emailConfirmado: true } }), 201);
+// Administração lista e exclui clubes e contas
+ok(await pedir('/admin/geral/clubes', { cookie: bia.cookie }), 403);
+const cl = await pedir('/admin/geral/clubes', { cookie: ana.cookie });
+ok(cl);
+assert.ok(Array.isArray(cl.dados.clubes));
+const alvo = await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'aniv', senha: 'senha-bem-longa-1' } });
+assert.ok([200, 401].includes(alvo.status));
+ok(await pedir('/admin/geral/usuarios/999999', { metodo: 'DELETE', cookie: ana.cookie }), 400);
 console.log('Geral OK');

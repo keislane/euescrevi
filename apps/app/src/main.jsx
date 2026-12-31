@@ -1485,12 +1485,14 @@ function PainelGeral() {
   const [pedidos, setPedidos] = React.useState([]);
   const [usuarios, setUsuarios] = React.useState([]);
   const [exclusoes, setExclusoes] = React.useState([]);
+  const [clubes, setClubes] = React.useState([]);
   const [msg, setMsg] = React.useState('');
   const carregar = React.useCallback(async () => {
-    const [p, u, x] = await Promise.all([chamar('/admin/geral/pedidos-convite'), chamar('/admin/geral/usuarios'), chamar('/admin/geral/exclusoes')]);
+    const [p, u, x, cl] = await Promise.all([chamar('/admin/geral/pedidos-convite'), chamar('/admin/geral/usuarios'), chamar('/admin/geral/exclusoes'), chamar('/admin/geral/clubes')]);
     if (p.ok) setPedidos(p.dados.pedidos);
     if (u.ok) setUsuarios(u.dados.usuarios);
     if (x.ok) setExclusoes(x.dados.pedidos);
+    if (cl.ok) setClubes(cl.dados.clubes);
   }, []);
   React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
   if (!aberto) return <p ref={topoRef}><button onClick={() => setAberto(true)}>Abrir administração geral (admin)</button></p>;
@@ -1498,6 +1500,19 @@ function PainelGeral() {
     const r = await chamar(`/admin/geral/pedidos-convite/${p.id}/aprovar`, { method: 'POST' });
     if (!r.ok) return setMsg(r.dados.erro || 'Erro.');
     setMsg(r.dados.emailEnviado ? `Convite enviado para ${p.email}.` : `O e-mail não saiu. Envie este link manualmente para ${p.email}: ${r.dados.link}`);
+    carregar();
+  }
+  async function excluirUsuario(x) {
+    if (!window.confirm(`Excluir DEFINITIVAMENTE a conta de ${x.nome} (@${x.username})? Leituras, estante, comentários e tudo da pessoa são apagados. Não dá para desfazer.`)) return;
+    if (!window.confirm(`Confirma mesmo? Última chance: ${x.nome}.`)) return;
+    const r = await chamar(`/admin/geral/usuarios/${x.id}`, { method: 'DELETE' });
+    setMsg(r.ok ? 'Conta excluída.' : r.dados.erro || 'Erro.');
+    carregar();
+  }
+  async function excluirClube(x) {
+    if (!window.confirm(`Excluir o clube "${x.nome}" (${x.membros} participante(s))? Não dá para desfazer.`)) return;
+    const r = await chamar(`/admin/geral/clubes/${x.id}`, { method: 'DELETE' });
+    setMsg(r.ok ? 'Clube excluído.' : r.dados.erro || 'Erro.');
     carregar();
   }
   async function decidirExclusao(x, aprovar) {
@@ -1541,6 +1556,14 @@ function PainelGeral() {
           {x.papel !== 'admin' && (x.status === 'suspenso'
             ? <button onClick={() => status(x, 'ativo')}>Reativar</button>
             : <button onClick={() => status(x, 'suspenso')}>Suspender</button>)}
+          {x.papel !== 'admin' && <>{' '}<button onClick={() => excluirUsuario(x)}>Excluir conta</button></>}
+        </p>
+      ))}
+      <h3>Clubes ({clubes.length})</h3>
+      {clubes.map((x) => (
+        <p key={x.id}>
+          {x.nome} · {x.privacidade} · {x.status} · {x.membros} participante(s) · criado por @{x.criador}{' '}
+          <button onClick={() => excluirClube(x)}>Excluir clube</button>
         </p>
       ))}
     </section>
