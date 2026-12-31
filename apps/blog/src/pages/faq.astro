@@ -48,9 +48,20 @@ const api = import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com';
       <summary>Como funcionam as notificações e os lembretes?</summary>
       <p>Você escolhe o que quer receber: lembrete diário de leitura, avisos de clubes e outros, por e-mail e/ou notificação no aparelho. Tudo se ajusta no seu perfil, e você pode desativar a qualquer momento. Se quiser, também pode receber um e-mail de aniversário.</p>
     </details>
-    <details>
-      <summary>Como entro? Por que preciso de convite?</summary>
-      <p>O cadastro é por convite, para manter a comunidade pequena e cuidada. Quem já participa pode convidar amigos, e você também pode pedir um convite pelo app. O Eu escrevi é para maiores de 18 anos.</p>
+    <details id="notificacoes">
+      <summary>Como ativar as notificações?</summary>
+      <p>Há dois tipos: <strong>lembretes e avisos por e-mail</strong> e <strong>notificações no aparelho</strong> (as que aparecem na tela do celular ou do computador). Para ativar:</p>
+      <ol>
+        <li>Entre no app e vá ao seu perfil, na seção <strong>Avisos</strong>.</li>
+        <li>Marque o <strong>lembrete diário</strong> e escolha o horário (horário de Brasília). Ele só é enviado se você ainda não registrou a leitura do dia.</li>
+        <li>Toque em <strong>"Ativar notificações neste aparelho"</strong> e, quando o navegador perguntar, escolha <strong>Permitir</strong>. Faça isso em cada aparelho em que quiser receber.</li>
+      </ol>
+      <p><strong>No iPhone/iPad:</strong> primeiro instale o Eu escrevi na tela de início (no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início"), abra o app por lá e ative as notificações. Sem isso o iPhone não permite avisos.</p>
+      <p><strong>Se você tocou em "Bloquear" sem querer:</strong> libere nas configurações do navegador (ícone de cadeado ao lado do endereço) e tente de novo. Você pode desativar quando quiser, no mesmo lugar. Quem registra uma leitura e ainda não ativou vê, uma vez, um convite discreto para ativar.</p>
+    </details>
+    <details id="excluir-conta">
+      <summary>Como excluo minha conta?</summary>
+      <p>No seu perfil, abra <strong>"Excluir minha conta"</strong> (fica recolhido para ninguém clicar sem querer) e confirme com a sua senha. Sua solicitação é analisada e concluída em até 7 dias; até lá você pode cancelar o pedido. Depois da exclusão, suas leituras, estante, comentários, participações e demais dados são apagados e não podem ser recuperados. Se você administra um clube, ele passa para outra pessoa do clube. Também pode pedir pelo e-mail <a href="mailto:contato@euescrevi.com">contato@euescrevi.com</a>.</p>
     </details>
 
     <h2 id="rankings">Como funcionam os rankings</h2>
@@ -95,6 +106,55 @@ const api = import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com';
       Vamos analisar com carinho, e a conta pode ser reativada.
     </p>
 
+    <h2 id="convites">Acesso e convites</h2>
+    <p>
+      Como o Eu escrevi está em <strong>fase inicial</strong>, o acesso é <strong>somente por convite</strong>. Isso nos ajuda a crescer com cuidado e a oferecer
+      uma experiência boa para todos.
+    </p>
+    <ul>
+      <li>Cada pessoa pode convidar até <strong>3 amigos</strong>. Cada convite vale para um único cadastro e expira em <strong>14 dias</strong>.</li>
+      <li>Quem ainda não tem convite pode <strong>pedir um</strong> na tela inicial do app, informando nome, sobrenome e e-mail. O convite é enviado por e-mail quando aprovado.</li>
+      <li>Precisa de ajuda ou de mais convites? Escreva para <a href="mailto:contato@euescrevi.com">contato@euescrevi.com</a> ou use a <a href="#contato">caixa de contato</a>.</li>
+    </ul>
+
+    <h2 id="maiores-de-18">Por que só maiores de 18 anos?</h2>
+    <p>
+      Neste momento o Eu escrevi é <strong>exclusivo para maiores de 18 anos</strong>, por causa das exigências da legislação brasileira para plataformas
+      digitais voltadas a crianças e adolescentes. Pedimos a sua compreensão: estamos trabalhando para, no futuro, incluir um número maior de pessoas
+      de forma segura e dentro da lei.
+    </p>
+
+    <h2 id="privacidade">Privacidade e proteção de dados (LGPD)</h2>
+    <p>
+      Respeitamos a sua privacidade e seguimos a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018). Em resumo:
+    </p>
+    <ul>
+      <li><strong>O que guardamos:</strong> nome, sobrenome, e-mail, @usuário, senha (guardada de forma protegida, nunca em texto aberto), data de nascimento (guardada criptografada e usada só para confirmar a idade mínima e, se você permitir, para o aviso de aniversário) e o que você registra no app: leituras, clubes, estante, comentários e preferências.</li>
+      <li><strong>Para que usamos:</strong> somente para o funcionamento do Eu escrevi (sua conta, seu acompanhamento, clubes, avisos e segurança).</li>
+      <li><strong>O que não fazemos:</strong> não vendemos nem alugamos seus dados, não mostramos anúncios e não usamos seus dados para publicidade ou para perfis comerciais.</li>
+      <li><strong>Com quem compartilhamos:</strong> apenas com os serviços técnicos indispensáveis para o site funcionar (como a hospedagem e o envio de e-mails), ou quando a lei exigir. As buscas de livros, filmes e músicas são feitas por nós, sem enviar seus dados pessoais às fontes.</li>
+      <li><strong>O que os outros veem:</strong> seu nome de exibição e @usuário aparecem para outros membros em clubes e rankings (nos rankings, só se você escolher participar). Sua estante e seus favoritos são pessoais. Visitantes do blog não veem os dados dos membros.</li>
+      <li><strong>Registros técnicos:</strong> como em qualquer site, a hospedagem registra dados técnicos de acesso (como data, hora e endereço IP) pelo prazo exigido pela legislação.</li>
+      <li><strong>Cookies:</strong> usamos apenas o cookie necessário para manter você conectado. Não usamos cookies de publicidade nem de rastreamento.</li>
+      <li><strong>Seus direitos:</strong> você pode pedir acesso, correção, portabilidade ou exclusão dos seus dados, e retirar consentimentos, a qualquer momento. A exclusão da conta está no seu perfil, e para os demais pedidos escreva para <a href="mailto:contato@euescrevi.com">contato@euescrevi.com</a>.</li>
+    </ul>
+
+    <h2 id="seguranca">Segurança</h2>
+    <p>
+      O Eu escrevi é uma plataforma segura, e trabalhamos para garantir a segurança de todos: conexão criptografada, senhas protegidas, dados sensíveis
+      criptografados, acesso por convite e moderação cuidadosa da comunidade. Se tiver qualquer dúvida ou perceber algo suspeito, entre em contato:
+      <a href="mailto:contato@euescrevi.com">contato@euescrevi.com</a>. <strong>Nunca pedimos sua senha por e-mail ou mensagem.</strong>
+    </p>
+
+    <h2 id="avisos-legais">Avisos legais</h2>
+    <ul>
+      <li><strong>Direitos autorais:</strong> os textos, o nome, a marca e o design do Eu escrevi e dos artigos do blog são protegidos pela Lei de Direitos Autorais (Lei nº 9.610/1998). Não é permitida a reprodução, cópia ou distribuição, total ou parcial, sem autorização prévia por escrito. Citações curtas com indicação da fonte e do link são bem-vindas.</li>
+      <li><strong>Conteúdo da comunidade:</strong> quem publica comentários e recomendações é responsável pelo que escreve e declara ter o direito de fazê-lo. Podemos remover conteúdos que violem as regras da comunidade ou a lei.</li>
+      <li><strong>Marcas e fontes de terceiros:</strong> nomes de livros, filmes, séries e músicas, capas e demais marcas pertencem aos seus titulares. Os dados vêm das fontes listadas nos <a href="#creditos">créditos</a>, que não endossam o Eu escrevi.</li>
+      <li><strong>Natureza do serviço:</strong> o Eu escrevi é uma ferramenta de acompanhamento pessoal e comunitário e não substitui a sua Bíblia, a sua igreja nem aconselhamento pastoral, psicológico ou médico. É oferecido "como está", em fase inicial, e pode apresentar falhas ou ficar temporariamente indisponível.</li>
+      <li><strong>Alterações:</strong> estas informações podem ser atualizadas, e as mudanças importantes serão avisadas.</li>
+    </ul>
+
     <h2 id="gratuito">Gratuito, sem anúncios</h2>
     <p>O Eu escrevi é gratuito, <strong>não pede doações, não tem anúncios e não é monetizado</strong>. É um projeto feito com carinho para a comunidade.</p>
 
@@ -112,8 +172,13 @@ const api = import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com';
     <form id="form-contato" class="contato" data-api={api}>
       <label for="c-nome">Seu nome (opcional)</label>
       <input id="c-nome" name="nome" maxlength="80" autocomplete="name" />
-      <label for="c-email">Seu e-mail (obrigatório, para respondermos)</label>
-      <input id="c-email" name="email" type="email" required maxlength="190" autocomplete="email" />
+      <div id="c-conta" hidden><p class="aviso">Você está conectado(a): vamos responder para o e-mail da sua conta, <strong id="c-conta-email"></strong>.</p></div>
+      <div id="c-visitante">
+        <label for="c-email">Seu e-mail (obrigatório, para respondermos)</label>
+        <input id="c-email" name="email" type="email" required maxlength="190" autocomplete="email" inputmode="email" list="c-dominios" pattern="[^\s@]+@[^\s@]+\.[^\s@.]{2,}" title="Digite o e-mail completo, por exemplo nome@gmail.com" />
+        <datalist id="c-dominios"></datalist>
+        <small id="c-dica"></small>
+      </div>
       <label for="c-tipo">Assunto</label>
       <select id="c-tipo" name="tipo">
         <option value="suporte">Preciso de ajuda</option>
@@ -131,13 +196,59 @@ const api = import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com';
   <script>
     const f = document.getElementById('form-contato') as HTMLFormElement | null;
     const st = document.getElementById('c-status');
+    const campo = document.getElementById('c-email') as HTMLInputElement | null;
+    const lista = document.getElementById('c-dominios');
+    const dica = document.getElementById('c-dica');
+    const COMUNS = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.com.br', 'icloud.com', 'uol.com.br', 'bol.com.br', 'terra.com.br', 'live.com', 'msn.com', 'proton.me', 'protonmail.com'];
+    const ERROS: Record<string, string> = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmil.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.com.br': 'gmail.com', 'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmil.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com', 'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'icloud.con': 'icloud.com' };
+    // Sugere provedores comuns depois do "@" e avisa (sem bloquear) quando o domínio parece erro de digitação.
+    campo?.addEventListener('input', () => {
+      if (!lista || !dica) return;
+      const [local, dom = ''] = campo.value.split('@');
+      const tem = campo.value.includes('@');
+      lista.innerHTML = '';
+      dica.textContent = '';
+      if (!tem) return;
+      for (const d of COMUNS.filter((x) => x.startsWith(dom.toLowerCase()) && x !== dom.toLowerCase()).slice(0, 6)) {
+        const o = document.createElement('option');
+        o.value = `${local}@${d}`;
+        lista.appendChild(o);
+      }
+      const certo = ERROS[dom.toLowerCase()];
+      if (certo) {
+        dica.textContent = 'Você quis dizer ';
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = `${local}@${certo}`;
+        b.addEventListener('click', () => { campo.value = `${local}@${certo}`; dica.textContent = ''; });
+        dica.appendChild(b);
+        dica.append('?');
+      }
+    });
+    // Quem está conectado(a) não precisa digitar o e-mail: usamos o da conta.
+    let logado = false;
+    (async () => {
+      if (!f) return;
+      try {
+        const r = await fetch(`${f.dataset.api}/eu`, { credentials: 'include' });
+        if (!r.ok) return;
+        const j = await r.json();
+        if (!j?.usuario?.email) return;
+        logado = true;
+        document.getElementById('c-conta')?.removeAttribute('hidden');
+        document.getElementById('c-visitante')?.setAttribute('hidden', '');
+        const em = document.getElementById('c-conta-email');
+        if (em) em.textContent = j.usuario.email;
+        campo?.removeAttribute('required');
+      } catch { /* visitante */ }
+    })();
     f?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!st) return;
       st.textContent = 'Enviando…';
       const d = Object.fromEntries(new FormData(f).entries());
       try {
-        const r = await fetch(`${f.dataset.api}/publico/contato`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
+        const r = await fetch(`${f.dataset.api}/publico/contato`, { method: 'POST', credentials: logado ? 'include' : 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d) });
         const j = await r.json().catch(() => ({}));
         if (r.ok) { st.textContent = 'Mensagem enviada! Respondemos em até 7 dias.'; f.reset(); }
         else st.textContent = j.erro || 'Não foi possível enviar agora. Escreva para contato@euescrevi.com.';

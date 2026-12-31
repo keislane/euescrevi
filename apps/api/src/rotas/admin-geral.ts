@@ -5,6 +5,8 @@ import { cfg } from '../config.js';
 import { sha256, tokenAleatorio } from '../crypto.js';
 import { getPool } from '../db.js';
 import { enviarEmail } from '../email.js';
+import { excluirConta } from '../exclusao.js';
+import { notificar } from '../notificacoes.js';
 import { exigeAdmin, exigeLogin, type Usuario } from '../sessao.js';
 
 export const adminGeral = new Hono<{ Variables: { usuario: Usuario } }>();
@@ -55,6 +57,30 @@ adminGeral.get('/usuarios', async (c) => {
   const [r] = await getPool().query<RowDataPacket[]>(
     "SELECT id, username, display_name, CONCAT_WS(' ', first_name, last_name) AS completo, email, role, status, created_at FROM users ORDER BY id DESC LIMIT 500");
   return c.json({ usuarios: r.map((x) => ({ id: Number(x.id), username: x.username, nome: x.display_name, nomeCompleto: x.completo, email: x.email, papel: x.role, status: x.status, criadoEm: new Date(x.created_at).toISOString() })) });
+});
+
+/** Pedidos de exclusão de conta feitos pelas próprias pessoas. */
+adminGeral.get('/exclusoes', async (c) => {
+  const [r] = await getPool().query<RowDataPacket[]>(
+    "SELECT d.user_id, d.requested_at, u.username, u.display_name, u.email FROM deletion_requests d JOIN users u ON u.id = d.user_id ORDER BY d.requested_at LIMIT 200");
+  return c.json({ pedidos: r.map((x) => ({ id: Number(x.user_id), username: x.username, nome: x.display_name, email: x.email, em: new Date(x.requested_at).toISOString() })) });
+});
+
+adminGeral.post('/exclusoes/:id{[0-9]+}/aprovar', async (c) => {
+  const id = Number(c.req.param('id'));
+  const [p] = await getPool().query<RowDataPacket[]>('SELECT user_id FROM deletion_requests WHERE user_id = ?', [id]);
+  if (!p[0]) return c.json({ erro: 'Pedido não encontrado.' }, 404);
+  const r = await excluirConta(id, c.get('usuario').id);
+  return r.ok ? c.json({ ok: true }) : c.json({ erro: r.erro }, 400);
+});
+
+adminGeral.post('/exclusoes/:id{[0-9]+}/recusar', async (c) => {
+  const id = Number(c.req.param('id'));
+  const [x] = await getPool().query<import('mysql2').ResultSetHeader>('DELETE FROM deletion_requests WHERE user_id = ?', [id]);
+  if (x.affectedRows === 0) return c.json({ erro: 'Pedido não encontrado.' }, 404);
+  await notificar(id, 'conta', 'Pedido de exclusão não concluído', 'Seu pedido de exclusão não foi concluído. Se precisar, escreva para contato@euescrevi.com.');
+  await auditar(c.get('usuario').id, 'exclusao_recusada', 'user', id);
+  return c.json({ ok: true });
 });
 
 /** Suspender ou reativar. A pessoa suspensa perde o acesso na hora. */

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2';
+import { emailSchema } from '../email-valido.js';
 import { cfg } from '../config.js';
 import { getPool } from '../db.js';
 import { avisarAdmins } from '../notificacoes.js';
@@ -10,7 +11,7 @@ import { ipDe } from '../sessao.js';
 export const pedidoConvite = new Hono();
 
 const schema = z.object({
-  email: z.string().trim().toLowerCase().email('E-mail inválido.').max(190),
+  email: emailSchema,
   nome: z.string().trim().min(1, 'Informe seu nome.').max(30, 'O nome pode ter até 30 caracteres.'),
   sobrenome: z.string().trim().min(1, 'Informe seu sobrenome.').max(30, 'O sobrenome pode ter até 30 caracteres.'),
   maiorDeIdade: z.literal(true, { message: 'Confirme que você tem 18 anos ou mais.' }),

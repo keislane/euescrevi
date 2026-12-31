@@ -581,4 +581,15 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '016_pedidos_exclusao',
+    statements: [
+      // Pedido de exclusão de conta: a administração aprova (ou recusa) antes de apagar.
+      `CREATE TABLE IF NOT EXISTS deletion_requests (
+         user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+         requested_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         CONSTRAINT fk_delreq_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+    ],
+  },
 ];

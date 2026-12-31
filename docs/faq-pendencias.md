@@ -8,3 +8,4 @@
 
 ## Feito em 31/12/2026
 FAQ publicada em /faq (mini manual, rankings, regras da comunidade, suspensão com 7 dias para contestar, gratuito/sem anúncios, créditos, caixa de contato). Revisar o texto com a dona do projeto e com o advogado (regras e suspensão).
+- 31/12 (2): FAQ ganhou notificações, exclusão de conta, convites, 18+, privacidade (LGPD), segurança e avisos legais. **Todos os textos legais são rascunho: levar ao advogado** (LGPD, direitos autorais, prazo de registros de acesso, cookies, 18+/ECA Digital).

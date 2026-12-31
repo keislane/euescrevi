@@ -37,6 +37,28 @@ function dataParaIso(br) {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
 }
 
+const DOMINIOS_COMUNS = ['gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.com.br', 'icloud.com', 'uol.com.br', 'bol.com.br', 'terra.com.br', 'live.com', 'msn.com', 'proton.me', 'protonmail.com'];
+const ERROS_COMUNS = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmil.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.com.br': 'gmail.com', 'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmil.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com', 'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'icloud.con': 'icloud.com' };
+
+// Campo de e-mail: sugere os provedores mais comuns depois do "@" e avisa (sem bloquear) quando o domínio parece um erro de digitação.
+function CampoEmail({ rotulo = 'E-mail', value, onChange, ...props }) {
+  const id = React.useId();
+  const [local, dominio = ''] = value.split('@');
+  const tem = value.includes('@');
+  const opcoes = tem ? DOMINIOS_COMUNS.filter((d) => d.startsWith(dominio.toLowerCase()) && d !== dominio.toLowerCase()).slice(0, 6) : [];
+  const certo = tem ? ERROS_COMUNS[dominio.toLowerCase()] : null;
+  return (
+    <>
+      <label>
+        {rotulo}
+        <input style={estilo.campo} type="email" list={id} autoComplete="email" inputMode="email" pattern="[^\s@]+@[^\s@]+\.[^\s@.]{2,}" title="Digite o e-mail completo, por exemplo nome@gmail.com" value={value} onChange={onChange} {...props} />
+        <datalist id={id}>{opcoes.map((d) => <option key={d} value={`${local}@${d}`} />)}</datalist>
+      </label>
+      {certo && <small>Você quis dizer <button type="button" onClick={() => onChange({ target: { value: `${local}@${certo}` } })}>{local}@{certo}</button>?</small>}
+    </>
+  );
+}
+
 function Campo({ rotulo, ...props }) {
   return (
     <label>
@@ -92,7 +114,7 @@ function Cadastro({ aoEntrar }) {
       <Campo rotulo="@usuário" value={f.username} onChange={muda('username')} />
       <Campo rotulo="Nome" value={f.nome} maxLength={30} onChange={muda('nome')} />
       <Campo rotulo="Sobrenome" value={f.sobrenome} maxLength={30} onChange={muda('sobrenome')} />
-      <Campo rotulo="E-mail" type="email" value={f.email} onChange={muda('email')} />
+      <CampoEmail value={f.email} onChange={muda('email')} />
       <Campo rotulo="Senha (mínimo 10 caracteres)" type="password" value={f.senha} onChange={muda('senha')} />
       <Campo
         rotulo="Data de nascimento (dia/mês/ano)"
@@ -127,7 +149,7 @@ function EsqueciSenha({ voltar }) {
   return (
     <form onSubmit={enviar}>
       <p>Informe o e-mail da sua conta para receber o link de redefinição.</p>
-      <Campo rotulo="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <CampoEmail value={email} onChange={(e) => setEmail(e.target.value)} />
       {erro && <p style={estilo.erro}>{erro}</p>}
       {msg && <p>{msg}</p>}
       <button style={estilo.botao}>Enviar link</button>{' '}
@@ -181,6 +203,43 @@ function NomeCompleto({ usuario, aoSalvar }) {
       <button type="button" onClick={salvar}>Salvar nome</button>
       {msg && <p style={estilo.erro}>{msg}</p>}
     </div>
+  );
+}
+
+// Exclusão de conta: escondida, pede a senha e depende de aprovação da administração.
+function ExcluirConta({ usuario, aoMudar }) {
+  const [senha, setSenha] = React.useState('');
+  const [msg, setMsg] = React.useState('');
+  if (usuario.papel === 'admin') return null;
+  async function pedir(e) {
+    e.preventDefault();
+    if (!window.confirm('Pedir a exclusão da sua conta? Seus dados serão apagados depois que a administração aprovar.')) return;
+    const r = await chamar('/eu/exclusao', { method: 'POST', body: { senha } });
+    setMsg(r.ok ? '' : r.dados.erro || 'Não foi possível enviar o pedido.');
+    setSenha('');
+    aoMudar();
+  }
+  async function cancelar() {
+    await chamar('/eu/exclusao', { method: 'DELETE' });
+    aoMudar();
+  }
+  return (
+    <details style={{ margin: '24px 0', fontSize: 14 }}>
+      <summary>Excluir minha conta</summary>
+      {usuario.exclusaoSolicitadaEm ? (
+        <p>
+          Pedido enviado em {new Date(usuario.exclusaoSolicitadaEm).toLocaleDateString('pt-BR')}. Vamos concluir em até 7 dias.{' '}
+          <button onClick={cancelar}>Cancelar pedido</button>
+        </p>
+      ) : (
+        <form onSubmit={pedir}>
+          <p>Ao excluir, suas leituras, estante, comentários, participações e demais dados são apagados e não podem ser recuperados. Se você administra clubes, eles passam para outra pessoa do clube. A administração confirma o pedido em até 7 dias.</p>
+          <Campo rotulo="Digite sua senha para confirmar" type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+          {msg && <p style={estilo.erro}>{msg}</p>}
+          <button type="submit">Pedir exclusão da conta</button>
+        </form>
+      )}
+    </details>
   );
 }
 
@@ -299,6 +358,7 @@ function Leitura({ usuario }) {
     setMsg(comCapitulos ? `Registrado (${r.dados.registrados} novo(s) neste dia).` : 'Dia marcado.');
     setCaps('');
     carregar();
+    window.dispatchEvent(new Event('leitura-registrada'));
   }
 
   async function apagar(id) {
@@ -1301,7 +1361,7 @@ function PedirConvite() {
     <form onSubmit={enviar} style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
       <h2>Pedir convite</h2>
       <p>O Eu escrevi é por convite. Deixe seu e-mail e a administração avalia.</p>
-      <Campo rotulo="E-mail" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
+      <CampoEmail value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
       <Campo rotulo="Nome" value={f.nome} maxLength={30} onChange={(e) => setF({ ...f, nome: e.target.value })} required />
       <Campo rotulo="Sobrenome" value={f.sobrenome} maxLength={30} onChange={(e) => setF({ ...f, sobrenome: e.target.value })} required />
       <Campo rotulo="Mensagem (opcional)" value={f.mensagem} maxLength={500} onChange={(e) => setF({ ...f, mensagem: e.target.value })} />
@@ -1312,6 +1372,54 @@ function PedirConvite() {
       {msg && <p>{msg}</p>}
       {erro && <p style={estilo.erro}>{erro}</p>}
     </form>
+  );
+}
+
+// Aviso discreto para ativar notificações: aparece depois que a pessoa registra uma leitura, some sozinho e não insiste.
+function ConviteNotificacoes() {
+  const [visivel, setVisivel] = React.useState(false);
+  const [msg, setMsg] = React.useState('');
+  React.useEffect(() => {
+    async function aoRegistrar() {
+      try {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined') return;
+        if (Notification.permission !== 'default') return;
+        const ultimo = Number(localStorage.getItem('avisoPushVisto') || 0);
+        if (Date.now() - ultimo < 7 * 24 * 3600_000) return;
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && (await reg.pushManager.getSubscription())) return;
+        const k = await chamar('/push/chave');
+        if (!k.ok || !k.dados.disponivel) return;
+        localStorage.setItem('avisoPushVisto', String(Date.now()));
+        setVisivel(true);
+        setTimeout(() => setVisivel(false), 14000);
+      } catch { /* sem armazenamento ou sem suporte: não mostra */ }
+    }
+    window.addEventListener('leitura-registrada', aoRegistrar);
+    return () => window.removeEventListener('leitura-registrada', aoRegistrar);
+  }, []);
+  async function ativar() {
+    const k = await chamar('/push/chave');
+    const permissao = await Notification.requestPermission();
+    if (permissao !== 'granted') { setMsg('Tudo bem! Você pode ativar depois, no seu perfil, em Avisos.'); setTimeout(() => setVisivel(false), 4000); return; }
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ParaUint8(k.dados.chave) });
+    const r = await chamar('/push/inscrever', { method: 'POST', body: sub.toJSON() });
+    setMsg(r.ok ? 'Pronto! Você vai receber seus lembretes.' : 'Não foi possível ativar agora.');
+    setTimeout(() => setVisivel(false), 3000);
+  }
+  if (!visivel) return null;
+  return (
+    <div role="status" style={{ position: 'fixed', left: 12, right: 12, bottom: 12, maxWidth: 420, margin: '0 auto', background: '#fff', border: '1px solid #ddd', borderRadius: 10, padding: 12, boxShadow: '0 2px 12px rgba(0,0,0,.12)', fontSize: 14 }}>
+      {msg ? msg : (
+        <>
+          Quer receber um lembrete amigo para registrar sua leitura?{' '}
+          <button onClick={ativar}>Ativar</button>{' '}
+          <button onClick={() => setVisivel(false)}>Agora não</button>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -1361,11 +1469,13 @@ function PainelGeral() {
   useAbrirPorLink('/admin/geral', () => setAberto(true), topoRef);
   const [pedidos, setPedidos] = React.useState([]);
   const [usuarios, setUsuarios] = React.useState([]);
+  const [exclusoes, setExclusoes] = React.useState([]);
   const [msg, setMsg] = React.useState('');
   const carregar = React.useCallback(async () => {
-    const [p, u] = await Promise.all([chamar('/admin/geral/pedidos-convite'), chamar('/admin/geral/usuarios')]);
+    const [p, u, x] = await Promise.all([chamar('/admin/geral/pedidos-convite'), chamar('/admin/geral/usuarios'), chamar('/admin/geral/exclusoes')]);
     if (p.ok) setPedidos(p.dados.pedidos);
     if (u.ok) setUsuarios(u.dados.usuarios);
+    if (x.ok) setExclusoes(x.dados.pedidos);
   }, []);
   React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
   if (!aberto) return <p ref={topoRef}><button onClick={() => setAberto(true)}>Abrir administração geral (admin)</button></p>;
@@ -1373,6 +1483,12 @@ function PainelGeral() {
     const r = await chamar(`/admin/geral/pedidos-convite/${p.id}/aprovar`, { method: 'POST' });
     if (!r.ok) return setMsg(r.dados.erro || 'Erro.');
     setMsg(r.dados.emailEnviado ? `Convite enviado para ${p.email}.` : `O e-mail não saiu. Envie este link manualmente para ${p.email}: ${r.dados.link}`);
+    carregar();
+  }
+  async function decidirExclusao(x, aprovar) {
+    if (aprovar && !window.confirm(`Excluir DEFINITIVAMENTE a conta de ${x.nome} (@${x.username})? Não dá para desfazer.`)) return;
+    const r = await chamar(`/admin/geral/exclusoes/${x.id}/${aprovar ? 'aprovar' : 'recusar'}`, { method: 'POST' });
+    setMsg(r.ok ? (aprovar ? 'Conta excluída.' : 'Pedido recusado.') : r.dados.erro || 'Erro.');
     carregar();
   }
   async function status(x, novo) {
@@ -1389,6 +1505,14 @@ function PainelGeral() {
     <section ref={topoRef} style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
       <h2>Administração geral</h2>
       {msg && <p style={{ wordBreak: 'break-all' }}>{msg}</p>}
+      <h3>Pedidos de exclusão de conta ({exclusoes.length})</h3>
+      {exclusoes.map((x) => (
+        <p key={x.id}>
+          {x.nome} (@{x.username}) · {x.email} · pediu em {new Date(x.em).toLocaleDateString('pt-BR')}{' '}
+          <button onClick={() => decidirExclusao(x, true)}>Excluir conta</button>{' '}
+          <button onClick={() => decidirExclusao(x, false)}>Recusar</button>
+        </p>
+      ))}
       <h3>Pedidos de convite ({pedidos.length})</h3>
       {pedidos.map((p) => (
         <p key={p.id}>{p.nome ? `${p.nome} · ` : ''}{p.email}{p.maiorDeIdadeEm ? ` · confirmou 18+ em ${new Date(p.maiorDeIdadeEm).toLocaleString('pt-BR')}` : ''}{p.mensagem ? ` — "${p.mensagem}"` : ''}{' '}
@@ -1747,9 +1871,10 @@ function App() {
           <OQueLer />
           <Timer />
           <Descobrir />
-          <Estante /></UsuarioCtx.Provider>
+          <Estante /><ConviteNotificacoes /></UsuarioCtx.Provider>
           <Avisos usuario={usuario} />
           <Perfil usuario={usuario} aoSalvar={carregar} />
+          <ExcluirConta usuario={usuario} aoMudar={carregar} />
           {usuario.papel === 'admin' && <EmailTeste />}
           {usuario.papel === 'admin' && <PainelBlog />}
           {usuario.papel === 'admin' && <PainelGeral />}

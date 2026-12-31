@@ -1,7 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2';
+import { conferirSenha } from '../crypto.js';
 import { getPool } from '../db.js';
+import { permitir } from '../limite.js';
+import { avisarAdmins } from '../notificacoes.js';
 import { enviarEmail } from '../email.js';
 import { horaValida } from '../lembretes-puro.js';
 import { gerarChavesPush } from '../push.js';
@@ -15,7 +18,30 @@ eu.get('/', async (c) => {
   const u = c.get('usuario');
   const [r] = await getPool().query<RowDataPacket[]>('SELECT silenciar_convites_clube AS s, first_name, last_name FROM users WHERE id = ?', [u.id]);
   const nomeCompleto = [r[0]?.first_name, r[0]?.last_name].filter(Boolean).join(' ');
-  return c.json({ usuario: { ...u, silenciarConvitesClube: Boolean(r[0]?.s), nomeCompleto, faltaSobrenome: !r[0]?.last_name } });
+  const [ex] = await getPool().query<RowDataPacket[]>('SELECT requested_at FROM deletion_requests WHERE user_id = ?', [u.id]);
+  return c.json({ usuario: { ...u, silenciarConvitesClube: Boolean(r[0]?.s), nomeCompleto, faltaSobrenome: !r[0]?.last_name, exclusaoSolicitadaEm: ex[0] ? new Date(ex[0].requested_at).toISOString() : null } });
+});
+
+/** Pede a exclusão da própria conta (pede a senha). A administração aprova antes de apagar. */
+eu.post('/exclusao', async (c) => {
+  const u = c.get('usuario');
+  const corpo = z.object({ senha: z.string().min(1).max(128) }).safeParse(await c.req.json().catch(() => null));
+  if (!corpo.success) return c.json({ erro: 'Informe sua senha para confirmar.' }, 400);
+  if (u.papel === 'admin') return c.json({ erro: 'Contas de administração não podem ser excluídas por aqui. Fale com contato@euescrevi.com.' }, 400);
+  if (!permitir(`exclusao:${u.id}`, 5, 15 * 60_000)) return c.json({ erro: 'Muitas tentativas. Tente novamente em alguns minutos.' }, 429);
+  const [r] = await getPool().query<RowDataPacket[]>('SELECT password_hash FROM users WHERE id = ?', [u.id]);
+  if (!r[0] || !(await conferirSenha(corpo.data.senha, r[0].password_hash as string))) return c.json({ erro: 'Senha incorreta.' }, 401);
+  const [ins] = await getPool().query<import('mysql2').ResultSetHeader>('INSERT IGNORE INTO deletion_requests (user_id) VALUES (?)', [u.id]);
+  if (ins.affectedRows > 0) {
+    await avisarAdmins('exclusao', 'Pedido de exclusão de conta', `${u.nome} pediu para excluir a conta.`, '/admin/geral');
+    await enviarEmail(u.email, 'Recebemos seu pedido de exclusão', 'Recebemos seu pedido para excluir sua conta no Eu escrevi. Vamos analisar e concluir em até 7 dias. Se mudar de ideia, é só cancelar o pedido no seu perfil, na opção "Excluir minha conta".');
+  }
+  return c.json({ ok: true });
+});
+
+eu.delete('/exclusao', async (c) => {
+  await getPool().query('DELETE FROM deletion_requests WHERE user_id = ?', [c.get('usuario').id]);
+  return c.json({ ok: true });
 });
 
 const perfilSchema = z

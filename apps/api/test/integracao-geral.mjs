@@ -78,4 +78,23 @@ ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'c@exemplo.
 ok(await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'bot@exemplo.com', mensagem: 'spam spam', site: 'http://x' } }), 200);
 const envio = await pedir('/publico/contato', { metodo: 'POST', corpo: { email: 'c@exemplo.com', tipo: 'problema', mensagem: 'Encontrei um erro aqui.' } });
 assert.ok([201, 503].includes(envio.status), String(envio.status));
+ok(await pedir('/publico/pedido-convite', { metodo: 'POST', corpo: { email: 'joice@e', nome: 'J', sobrenome: 'K', maiorDeIdade: true } }), 400); // domínio incompleto
+// Contato logado usa o e-mail da própria conta (não precisa digitar)
+const envio2 = await pedir('/publico/contato', { metodo: 'POST', cookie: bia.cookie, corpo: { mensagem: 'Olá, tudo bem?' } });
+assert.ok([201, 503].includes(envio2.status), String(envio2.status));
+// Exclusão de conta: pede senha, administração aprova, a conta some
+const nv = await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'nova', senha: 'senha-bem-longa-1' } });
+ok(await pedir('/eu/exclusao', { metodo: 'POST', cookie: nv.cookie, corpo: { senha: 'errada-errada-1' } }), 401);
+ok(await pedir('/eu/exclusao', { metodo: 'POST', cookie: ana.cookie, corpo: { senha: 'senha-bem-longa-1' } }), 400); // admin não exclui por aqui
+ok(await pedir('/eu/exclusao', { metodo: 'POST', cookie: nv.cookie, corpo: { senha: 'senha-bem-longa-1' } }));
+assert.ok((await pedir('/eu', { cookie: nv.cookie })).dados.usuario.exclusaoSolicitadaEm);
+const pend = await pedir('/admin/geral/exclusoes', { cookie: ana.cookie });
+assert.equal(pend.dados.pedidos.length, 1);
+ok(await pedir('/eu/exclusao', { metodo: 'DELETE', cookie: nv.cookie }));
+assert.equal((await pedir('/admin/geral/exclusoes', { cookie: ana.cookie })).dados.pedidos.length, 0);
+ok(await pedir('/eu/exclusao', { metodo: 'POST', cookie: nv.cookie, corpo: { senha: 'senha-bem-longa-1' } }));
+ok(await pedir(`/admin/geral/exclusoes/${nova.id}/aprovar`, { metodo: 'POST', cookie: bia.cookie }), 403);
+ok(await pedir(`/admin/geral/exclusoes/${nova.id}/aprovar`, { metodo: 'POST', cookie: ana.cookie }));
+ok(await pedir('/eu', { cookie: nv.cookie }), 401);
+assert.equal((await pedir('/auth/entrar', { metodo: 'POST', corpo: { login: 'nova', senha: 'senha-bem-longa-1' } })).status, 401);
 console.log('Geral OK');

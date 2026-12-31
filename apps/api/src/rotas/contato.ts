@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { enviarEmail } from '../email.js';
+import { emailSchema } from '../email-valido.js';
 import { permitir } from '../limite.js';
-import { ipDe } from '../sessao.js';
+import { ipDe, usuarioAtual } from '../sessao.js';
 import { log } from '../log.js';
 
 export const contato = new Hono();
@@ -12,7 +13,7 @@ const TIPOS: Record<string, string> = { suporte: 'Suporte', sugestao: 'Sugestão
 
 const schema = z.object({
   nome: z.string().trim().max(80).optional(),
-  email: z.string().trim().toLowerCase().email('Informe um e-mail válido para podermos responder.').max(190),
+  email: emailSchema,
   tipo: z.enum(['suporte', 'sugestao', 'problema', 'outro']).default('suporte'),
   mensagem: z.string().trim().min(5, 'Escreva sua mensagem.').max(3000, 'A mensagem pode ter até 3000 caracteres.'),
   site: z.string().optional(), // campo-isca: pessoas não o veem; robôs costumam preenchê-lo
@@ -20,7 +21,10 @@ const schema = z.object({
 
 /** Caixa de contato (pública). A mensagem chega ao e-mail de contato com "responder" apontando para a pessoa. */
 contato.post('/', async (c) => {
-  const r = schema.safeParse(await c.req.json().catch(() => null));
+  const logado = await usuarioAtual(c);
+  const bruto = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+  // Quem está logado usa o e-mail e o nome da própria conta (não precisa digitar).
+  const r = schema.safeParse(logado && bruto ? { ...bruto, email: logado.email, nome: logado.nome } : bruto);
   if (!r.success) return c.json({ erro: r.error.issues[0]?.message ?? 'Dados inválidos.' }, 400);
   if (r.data.site) return c.json({ ok: true }); // robô: finge que deu certo
   if (!permitir(`contato-ip:${ipDe(c)}`, 5, 3600_000) || !permitir(`contato:${r.data.email}`, 3, 24 * 3600_000)) {

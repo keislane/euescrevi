@@ -98,7 +98,7 @@ assert.equal(n0.status, 200, JSON.stringify(n0.dados));
 assert.equal((await pedir('/notificacoes/lidas', { metodo: 'POST', cookie: ck, corpo: {} })).status, 200);
 
 // "Eu li" sem capítulos aparece em manuais e pode ser desmarcado
-const ontem = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+const ontem = '2026-03-03'; // data fixa, sem relação com outras leituras do teste
 assert.equal((await pedir('/leituras', { metodo: 'POST', cookie: ck, corpo: { data: ontem } })).status, 200);
 const mes = ontem.slice(0, 7);
 assert.ok((await pedir(`/leituras/dias?mes=${mes}`, { cookie: ck })).dados.manuais.includes(ontem));

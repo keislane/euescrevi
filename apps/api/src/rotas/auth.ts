@@ -5,6 +5,7 @@ import { cfg } from '../config.js';
 import { cifrar, conferirSenha, hashSenha, iguaisSemVazar, sha256, tokenAleatorio } from '../crypto.js';
 import { getPool } from '../db.js';
 import { enviarEmail } from '../email.js';
+import { emailSchema } from '../email-valido.js';
 import { dataValida, hojeBrasilia, idadeEm } from '../idade.js';
 import { permitir } from '../limite.js';
 import { log } from '../log.js';
@@ -22,7 +23,7 @@ const cadastroSchema = z.object({
     .regex(/^[a-z0-9_]{3,30}$/, 'O @usuário deve ter de 3 a 30 letras minúsculas, números ou _.'),
   nome: z.string().trim().min(1, 'Informe seu nome.').max(30, 'O nome pode ter até 30 caracteres.'),
   sobrenome: z.string().trim().min(1, 'Informe seu sobrenome.').max(30, 'O sobrenome pode ter até 30 caracteres.'),
-  email: z.string().trim().toLowerCase().email('E-mail inválido.').max(190, 'E-mail inválido.'),
+  email: emailSchema,
   senha: z.string().min(10, 'A senha deve ter pelo menos 10 caracteres.').max(128, 'A senha é longa demais.'),
   nascimento: z.string().refine(dataValida, 'Data de nascimento inválida.'),
   maiorDeIdade: z.literal(true, { message: 'Confirme que você tem 18 anos ou mais.' }),
@@ -162,7 +163,7 @@ auth.post('/sair', async (c) => {
 });
 
 // ---------- Recuperação de senha ----------
-const esqueciSchema = z.object({ email: z.string().trim().toLowerCase().email().max(190) });
+const esqueciSchema = z.object({ email: emailSchema });
 const MSG_ESQUECI = 'Se esse e-mail tiver conta, você vai receber as instruções em instantes. Se não chegar, confira também a caixa de spam e o lixo eletrônico.';
 
 auth.post('/esqueci', async (c) => {
