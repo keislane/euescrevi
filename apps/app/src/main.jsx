@@ -343,123 +343,171 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// Gestão de participantes: remover (admin e co-admin) e nomear co-admin (só a administração do clube).
+const COR_CLUBE = ['#d3dffa', '#f6cbd9', '#d4f0e0', '#e9dfff', '#ffe49a', '#d4f3e5'];
+const CORES_AVATAR_CLUBE = ['#e9dfff', '#d4f3e5', '#ffe4c4', '#dce8fa', '#f9dce7'];
+const duracao = (c) => (c.inicio && c.fim ? Math.round((new Date(c.fim) - new Date(c.inicio)) / 86400000) + 1 : null);
+
+function PilhaAvatares({ iniciais = [], pequeno }) {
+  return (
+    <span style={{ display: 'inline-flex' }}>
+      {iniciais.slice(0, 3).map((n, i) => (
+        <span key={i} style={{ width: pequeno ? 20 : 28, height: pequeno ? 20 : 28, fontSize: pequeno ? 9 : 11, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, border: '2px solid #fff', background: CORES_AVATAR_CLUBE[i % 5], color: '#303044', marginLeft: i ? -6 : 0 }}>{n}</span>
+      ))}
+    </span>
+  );
+}
+
+function CartaoClube({ c, i, abrir, extra, children }) {
+  const dias = duracao(c);
+  const cor = c.cor || COR_CLUBE[i % COR_CLUBE.length];
+  return (
+    <div className="pastel g" style={{ background: cor, cursor: 'pointer', boxShadow: '0 12px 26px -14px rgba(48, 48, 68, .16)' }} onClick={abrir}>
+      <div className="linha-entre" style={{ marginBottom: 8 }}>
+        <span className="pilula">{c.tipo === 'frequencia' ? 'Frequência' : 'Livros'}{dias ? ` · ${dias}d` : ''}</span>
+        <Icone nome={c.privacidade === 'privado' ? 'cadeado' : 'globo'} tam={15} traco={2} />
+      </div>
+      <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>{c.nome}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+        {c.iniciais && <PilhaAvatares iniciais={c.iniciais} pequeno />}
+        <span style={{ fontSize: 11, fontWeight: 600, opacity: .7 }}>{c.membros ? `${c.membros} participante${c.membros === 1 ? '' : 's'}` : extra}</span>
+      </div>
+      {c.descricao && <div style={{ fontSize: '.75rem', fontWeight: 500, opacity: .75, marginTop: 8 }}>{c.descricao}</div>}
+      {children}
+    </div>
+  );
+}
+
 function ClubeAno() {
+  const { avisar } = React.useContext(NavCtx);
   const [d, setD] = React.useState(null);
   const carregar = React.useCallback(async () => {
     const r = await chamar('/clubes/biblia-em-1-ano');
     if (r.ok) setD(r.dados);
   }, []);
-  React.useEffect(() => {
-    carregar();
-  }, [carregar]);
+  React.useEffect(() => { carregar(); }, [carregar]);
   async function alternar() {
     await chamar('/clubes/biblia-em-1-ano/participar', { method: d.participando ? 'DELETE' : 'POST' });
+    avisar(d.participando ? 'Você saiu do clube.' : 'Bem-vinda ao clube!');
     carregar();
   }
   if (!d) return null;
   return (
-    <section>
-      <h2>A Bíblia em 1 ano ({d.ano})</h2>
-      <p>Clube oficial. Só contam capítulos lidos em {d.ano}. Sem metas diárias: é só acompanhamento.</p>
-      <button onClick={alternar}>{d.participando ? 'Sair do clube' : 'Participar'}</button>
+    <div className="pastel g" style={{ background: 'var(--amarelo)' }}>
+      <span className="pilula">Clube oficial · {d.ano}</span>
+      <div style={{ fontSize: '1.25rem', fontWeight: 800, marginTop: 8 }}>A Bíblia em 1 ano</div>
+      <div style={{ fontSize: '.75rem', fontWeight: 500, opacity: .8, margin: '4px 0 12px' }}>Só contam capítulos lidos em {d.ano}. Sem metas diárias: é só acompanhamento.</div>
       {d.participando && d.meu && (
         <>
-          <div style={{ background: '#eee', height: 14, borderRadius: 7, margin: '12px 0 4px' }}>
-            <div style={{ background: '#6a8', height: 14, borderRadius: 7, width: `${d.meu.percentual}%` }} />
+          <div style={{ background: 'rgba(255,255,255,.6)', height: 12, borderRadius: 6 }}><div style={{ background: '#303044', height: 12, borderRadius: 6, width: `${d.meu.percentual}%` }} /></div>
+          <div style={{ fontSize: '.75rem', fontWeight: 700, margin: '6px 0 10px' }}>
+            {d.meu.percentual}% · {d.meu.lidos} de {d.meu.total} capítulos (trilha de {d.meu.trilha} livros){d.meu.concluiuEm && <> · Concluiu em {brDeIso(d.meu.concluiuEm)}</>}
           </div>
-          <p>
-            {d.meu.percentual}% · {d.meu.lidos} de {d.meu.total} capítulos (trilha de {d.meu.trilha} livros)
-            {d.meu.concluiuEm && <> · Concluiu em {d.meu.concluiuEm.split('-').reverse().join('/')}</>}
-          </p>
         </>
       )}
-      <ol style={{ listStyle: 'none', padding: 0 }}>
-        {d.ranking.map((x) => (
-          <li key={x.username} style={{ fontWeight: x.eu ? 700 : 400 }}>
-            {x.posicao}º {x.nome} (@{x.username}, {x.trilha}) {x.percentual}%
-            {x.concluiuEm && <> · Concluiu em {x.concluiuEm.split('-').reverse().join('/')}</>}
-          </li>
-        ))}
-      </ol>
-      {d.ranking.length === 0 && <p>Ninguém registrou capítulos ainda.</p>}
-    </section>
+      {d.ranking.length > 0 && (
+        <div style={{ background: '#fff', borderRadius: 18, padding: 12, marginBottom: 10 }}>
+          {d.ranking.slice(0, 5).map((x) => (
+            <div key={x.username} className="linha-entre" style={{ fontSize: '.75rem', fontWeight: x.eu ? 800 : 700, padding: '3px 0' }}>
+              <span>{x.posicao}º {x.nome}{x.eu ? ' (Você)' : ''}</span><span>{x.percentual}%{x.concluiuEm ? ' ✓' : ''}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {d.ranking.length === 0 && <div style={{ fontSize: '.75rem', opacity: .8, marginBottom: 10 }}>Ninguém registrou capítulos ainda.</div>}
+      <button className="escuro" style={{ padding: '10px 18px' }} onClick={alternar}>{d.participando ? 'Sair do clube' : 'Participar'}</button>
+    </div>
   );
 }
 
-function CriarClube({ usuario, aoCriar }) {
+function CalendarioPeriodo({ inicio, fim, definir }) {
+  const hoje = hojeIso();
+  const [ref, setRef] = React.useState(() => { const [a, m] = hoje.split('-'); return { a: Number(a), m: Number(m) }; });
+  const vazios = (new Date(ref.a, ref.m - 1, 1).getDay() + 6) % 7;
+  const total = new Date(ref.a, ref.m, 0).getDate();
+  const mover = (n) => { const d = new Date(ref.a, ref.m - 1 + n, 1); setRef({ a: d.getFullYear(), m: d.getMonth() + 1 }); };
+  function escolher(iso) {
+    if (!inicio || (inicio && fim) || iso < inicio) definir(iso, '');
+    else definir(inicio, iso);
+  }
+  return (
+    <div>
+      <div className="linha-entre" style={{ marginTop: 8 }}>
+        <button onClick={() => mover(-1)}>‹</button><strong style={{ fontSize: '.75rem' }}>{MESES[ref.m - 1]} {ref.a}</strong><button onClick={() => mover(1)}>›</button>
+      </div>
+      <div className="mes">
+        {SEMANA.map((x) => <div key={x} className="cabd">{x}</div>)}
+        {Array.from({ length: vazios }, (_, i) => <div key={`v${i}`} />)}
+        {Array.from({ length: total }, (_, i) => {
+          const iso = `${ref.a}-${String(ref.m).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+          const passado = iso < hoje;
+          const dentro = inicio && iso >= inicio && iso <= (fim || inicio);
+          return <button type="button" key={iso} className="dia" disabled={passado} onClick={() => escolher(iso)} style={{ background: dentro ? (iso === inicio || iso === fim ? 'var(--lima)' : 'var(--lavanda)') : 'none', color: dentro ? '#303044' : undefined, opacity: passado ? 0.3 : 1 }}>{i + 1}</button>;
+        })}
+      </div>
+      <small>{inicio ? `Início ${brDeIso(inicio)}` : 'Toque no dia de início'}{inicio && !fim ? ' · agora toque no dia final' : ''}{fim ? ` · fim ${brDeIso(fim)}` : ''}</small>
+    </div>
+  );
+}
+
+function CriarClube({ usuario, aoCriar, voltar }) {
   const [livros, setLivros] = React.useState([]);
-  const [f, setF] = React.useState({ nome: '', descricao: '', privacidade: 'publico', tipo: 'frequencia', inicio: hojeBr(), fim: '', livro: '', dias: '7', lista: usuario.lista });
+  const [f, setF] = React.useState({ nome: '', descricao: '', privacidade: 'privado', tipo: 'frequencia', inicio: '', fim: '', livro: '', dias: '14', lista: usuario.lista, cor: COR_CLUBE[0] });
+  const [calAberto, setCalAberto] = React.useState(false);
   const [msg, setMsg] = React.useState('');
   React.useEffect(() => {
     chamar('/biblia/livros?lista=' + f.lista).then((r) => {
-      if (r.ok) {
-        setLivros(r.dados.livros);
-        setF((x) => ({ ...x, livro: String(r.dados.livros[0]?.id ?? '') }));
-      }
+      if (r.ok) { setLivros(r.dados.livros); setF((x) => ({ ...x, livro: String(r.dados.livros[0]?.id ?? '') })); }
     });
   }, [f.lista]);
   const mudar = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  async function criar(e) {
-    e.preventDefault();
+  async function criar() {
     setMsg('');
-    const body = { nome: f.nome, descricao: f.descricao, privacidade: f.privacidade, tipo: f.tipo };
-    if (f.tipo === 'frequencia') {
-      body.inicio = dataParaIso(f.inicio);
-      body.fim = dataParaIso(f.fim);
-    } else {
-      body.livro = Number(f.livro);
-      body.dias = Number(f.dias);
-      body.lista = f.lista;
-    }
+    const body = { nome: f.nome, descricao: f.descricao, privacidade: f.privacidade, tipo: f.tipo, cor: f.cor };
+    if (f.tipo === 'frequencia') { body.inicio = f.inicio; body.fim = f.fim; } else { body.livro = Number(f.livro); body.dias = Number(f.dias); body.lista = f.lista; }
     const r = await chamar('/clubes', { method: 'POST', body });
     if (!r.ok) return setMsg(r.dados.erro || 'Não foi possível criar.');
     aoCriar(r.dados.id);
   }
+  const par = (a, b, sel, set, cor) => (
+    <div className="grade2">
+      {[a, b].map(([k, n, c]) => <button key={k} type="button" onClick={() => set(k)} style={{ borderRadius: 16, padding: 10, background: sel === k ? (c || 'var(--lima)') : 'var(--leve)', color: '#303044' }}>{n}</button>)}
+    </div>
+  );
   return (
-    <form onSubmit={criar}>
-      <h3>Criar clube</h3>
-      <Campo rotulo="Nome" value={f.nome} onChange={mudar('nome')} />
-      <Campo rotulo="Descrição (opcional)" value={f.descricao} onChange={mudar('descricao')} />
-      <label>Tipo
-        <select style={estilo.campo} value={f.tipo} onChange={mudar('tipo')}>
-          <option value="frequencia">Frequência (dias de leitura)</option>
-          <option value="livros">Livros (todos leem o mesmo livro)</option>
-        </select>
-      </label>
-      <label>Privacidade
-        <select style={estilo.campo} value={f.privacidade} onChange={mudar('privacidade')}>
-          <option value="publico">Público</option>
-          <option value="privado">Privado</option>
-        </select>
-      </label>
+    <div className="tela">
+      <Cab titulo="Criar clube" voltar={voltar} />
+      <input placeholder="Nome do clube" value={f.nome} maxLength={60} onChange={mudar('nome')} />
+      <textarea rows={2} placeholder="Descrição (opcional)" value={f.descricao} maxLength={500} onChange={mudar('descricao')} />
+      {par(['publico', 'Público'], ['privado', 'Privado'], f.privacidade, (v) => setF({ ...f, privacidade: v }))}
+      {par(['frequencia', 'Frequência', 'var(--menta)'], ['livros', 'Livros', 'var(--lavanda)'], f.tipo, (v) => setF({ ...f, tipo: v }))}
       {f.tipo === 'frequencia' ? (
-        <>
-          <Campo rotulo="Início (DD/MM/AAAA)" value={f.inicio} onChange={(e) => setF({ ...f, inicio: mascararData(e.target.value) })} inputMode="numeric" />
-          <Campo rotulo="Fim (DD/MM/AAAA)" value={f.fim} onChange={(e) => setF({ ...f, fim: mascararData(e.target.value) })} inputMode="numeric" />
-        </>
+        <div className="cartao g" style={{ padding: 14 }}>
+          <div className="linha-entre" onClick={() => setCalAberto(!calAberto)} style={{ cursor: 'pointer' }}>
+            <strong style={{ fontSize: '.9rem' }}>{f.inicio && f.fim ? `Período · ${brDeIso(f.inicio)} a ${brDeIso(f.fim)}` : 'Escolher período'}</strong>
+            <span style={{ fontSize: '.75rem', fontWeight: 700, padding: '4px 10px', borderRadius: 999, background: 'var(--leve)' }}>{calAberto ? '▲' : '▼'}</span>
+          </div>
+          {calAberto && <CalendarioPeriodo inicio={f.inicio} fim={f.fim} definir={(i, fm) => setF({ ...f, inicio: i, fim: fm })} />}
+        </div>
       ) : (
         <>
-          <label>Lista
-            <select style={estilo.campo} value={f.lista} onChange={mudar('lista')}>
-              <option value="protestante">Protestante (66 livros)</option>
-              <option value="catolica">Católica (73 livros)</option>
-            </select>
-          </label>
-          <label>Livro
-            <select style={estilo.campo} value={f.livro} onChange={mudar('livro')}>
-              {livros.map((l) => <option key={l.id} value={l.id}>{l.nome} ({l.capitulos})</option>)}
-            </select>
-          </label>
-          <Campo rotulo="Duração (dias)" value={f.dias} onChange={mudar('dias')} inputMode="numeric" />
+          <select value={f.lista} onChange={mudar('lista')}><option value="protestante">Lista protestante (66 livros)</option><option value="catolica">Lista católica (73 livros)</option></select>
+          <select value={f.livro} onChange={mudar('livro')}>{livros.map((l) => <option key={l.id} value={l.id}>{l.nome} ({l.capitulos})</option>)}</select>
+          <label>Duração (dias)<input value={f.dias} inputMode="numeric" onChange={mudar('dias')} /></label>
         </>
       )}
-      {msg && <p style={estilo.erro}>{msg}</p>}
-      <button style={estilo.botao}>Criar clube</button>
-    </form>
+      <div>
+        <small style={{ fontWeight: 700 }}>Escolher cor do card</small>
+        <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+          {COR_CLUBE.map((hex) => <button key={hex} type="button" aria-label={`Cor ${hex}`} onClick={() => setF({ ...f, cor: hex })} style={{ width: 36, height: 36, padding: 0, borderRadius: '50%', background: hex, outline: f.cor === hex ? '2.5px solid var(--tinta)' : 'none', outlineOffset: 2, border: '1px solid rgba(48,48,68,.12)' }} />)}
+        </div>
+      </div>
+      {msg && <p className="erro">{msg}</p>}
+      <button className="lima" onClick={criar}>Criar clube</button>
+    </div>
   );
 }
 
-// Gestão de participantes: remover (admin e co-admin) e nomear co-admin (só a administração do clube).
 function Participantes({ id, papel, aoMudar }) {
   const usuario = React.useContext(UsuarioCtx);
   const [lista, setLista] = React.useState(null);
@@ -477,132 +525,35 @@ function Participantes({ id, papel, aoMudar }) {
     carregar();
     aoMudar();
   }
-  const rotulo = { admin: 'administração', coadmin: 'co-admin', membro: 'participante' };
+  const rotulo = { admin: ' (Admin)', coadmin: ' (Co-admin)', membro: '' };
   const podeRemover = (m) => m.username !== usuario?.username && (usuario?.papel === 'admin' || (papel === 'admin' && m.papel !== 'admin') || (papel === 'coadmin' && m.papel === 'membro'));
   return (
-    <div>
-      <h4>Participantes</h4>
-      {msg && <p style={estilo.erro}>{msg}</p>}
+    <div style={{ display: 'grid', gap: 8 }}>
+      {msg && <p className="erro">{msg}</p>}
       {lista.map((m) => (
-        <p key={m.id}>
-          {m.nome} (@{m.username}) · {rotulo[m.papel]}{' '}
-          {papel === 'admin' && m.papel === 'membro' && <button onClick={() => acao(`/clubes/${id}/coadmins/${m.id}`, 'POST')}>Nomear co-admin</button>}{' '}
-          {papel === 'admin' && m.papel === 'coadmin' && <button onClick={() => acao(`/clubes/${id}/coadmins/${m.id}`, 'DELETE')}>Tirar co-admin</button>}{' '}
-          {podeRemover(m) && <button onClick={() => acao(`/clubes/${id}/membros/${m.id}`, 'DELETE', `Remover ${m.nome} do clube?`)}>Remover</button>}
-        </p>
+        <div key={m.id} className="cartao" style={{ borderRadius: 16, padding: 14 }}>
+          <div style={{ fontSize: '.85rem', fontWeight: 700 }}>{m.nome}{m.username === usuario?.username ? ' (Você)' : rotulo[m.papel]} <small>@{m.username}</small></div>
+          {(papel === 'admin' && m.papel !== 'admin') || podeRemover(m) ? (
+            <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {papel === 'admin' && m.papel === 'membro' && <button onClick={() => acao(`/clubes/${id}/coadmins/${m.id}`, 'POST')}>Nomear co-admin</button>}
+              {papel === 'admin' && m.papel === 'coadmin' && <button onClick={() => acao(`/clubes/${id}/coadmins/${m.id}`, 'DELETE')}>Tirar co-admin</button>}
+              {podeRemover(m) && <button onClick={() => acao(`/clubes/${id}/membros/${m.id}`, 'DELETE', `Remover ${m.nome} do clube?`)}>Remover</button>}
+            </div>
+          ) : null}
+        </div>
       ))}
     </div>
   );
 }
 
-function DetalheClube({ id, voltar }) {
-  const [aba, setAba] = React.useState('ranking');
-  const [d, setD] = React.useState(null);
-  const [pedidos, setPedidos] = React.useState([]);
-  const [msg, setMsg] = React.useState('');
-  const [alvo, setAlvo] = React.useState('');
-  const [codigo, setCodigo] = React.useState(null);
-  const carregar = React.useCallback(async () => {
-    const r = await chamar('/clubes/' + id);
-    if (!r.ok) return setD(false);
-    setD(r.dados);
-    if (r.dados.pendencias > 0) {
-      const p = await chamar(`/clubes/${id}/pedidos`);
-      if (p.ok) setPedidos(p.dados.pedidos);
-    } else setPedidos([]);
-  }, [id]);
-  React.useEffect(() => {
-    carregar();
-  }, [carregar]);
-  if (d === null) return null;
-  if (d === false) return <p>Clube não encontrado. <button onClick={voltar}>Voltar</button></p>;
-  const c = d.clube;
-  const gestor = d.meuPapel === 'admin' || d.meuPapel === 'coadmin';
-  const br = (iso) => iso.split('-').reverse().join('/');
-  async function acao(caminho, metodo = 'POST', body) {
-    setMsg('');
-    const r = await chamar(caminho, { method: metodo, body });
-    if (!r.ok) setMsg(r.dados.erro || 'Não foi possível concluir.');
-    else if (r.dados.mensagem) setMsg(r.dados.mensagem);
-    carregar();
-    return r;
-  }
-  const ranking = (
-    <ol style={{ listStyle: 'none', padding: 0 }}>
-      {d.ranking.map((x) => (
-        <li key={x.username} className="cartao" style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '8px 0', padding: '12px 16px', fontWeight: x.eu ? 800 : 500 }}>
-          <span className="redondo" style={{ background: ['var(--amarelo)', 'var(--leve)', 'var(--rosa)'][x.posicao - 1] || 'var(--leve)', flex: 'none', cursor: 'default' }}>{x.posicao}º</span>
-          <span style={{ flex: 1 }}>{x.nome} <small>@{x.username}</small>{x.concluiuEm && <><br /><small>Concluiu em {br(x.concluiuEm)}</small></>}</span>
-          <span>{x.valor}{c.tipo === 'frequencia' ? ' dia(s)' : ' cap.'}</span>
-        </li>
-      ))}
-      {d.ranking.length === 0 && <p>Ninguém no ranking ainda.</p>}
-    </ol>
-  );
-  return (
-    <section>
-      <button onClick={voltar}>← Clubes</button>
-      <div className={`pastel ${COR_CLUBE[c.id % COR_CLUBE.length]}`} style={{ marginTop: 12 }}>
-        <span className="pilula">{c.tipo === 'frequencia' ? 'Frequência' : 'Livros'} · {br(c.inicio)} a {br(c.fim)}</span>
-        <h2 style={{ marginBottom: 4 }}>{c.nome} {c.privacidade === 'privado' ? '🔒' : '🌐'}</h2>
-        {c.descricao && <p style={{ marginBottom: 6 }}>{c.descricao}</p>}
-        <small>{c.tipo === 'frequencia' ? '' : `Livro: ${c.livroNome} (${c.capitulos} cap.) · `}{c.status === 'encerrado' ? 'Encerrado' : c.comecou ? 'Em andamento' : 'Ainda não começou'}</small>
-      </div>
-      {!d.meuPapel && c.status === 'ativo' && (
-        d.pedidoPendente ? <p>Pedido enviado. Aguarde a aprovação.</p> : <button className="primario" onClick={() => acao(`/clubes/${id}/solicitar`)}>Solicitar participação</button>
-      )}
-      {d.meuPapel ? (
-        <div className="alternar">
-          {[['ranking', 'Ranking'], ['mural', 'Mural'], ['pessoas', 'Participantes']].map(([k, n]) => <button key={k} onClick={() => setAba(k)} disabled={aba === k}>{n}{k === 'pessoas' && d.pendencias > 0 ? ` (${d.pendencias})` : ''}</button>)}
-        </div>
-      ) : ranking}
-      {msg && <p>{msg}</p>}
-      {d.meuPapel && aba === 'ranking' && ranking}
-      {d.meuPapel && aba === 'mural' && <Mural id={id} />}
-      {d.meuPapel && aba === 'pessoas' && (
-        <>
-          {c.status === 'ativo' && (
-            <div className="cartao">
-              <button onClick={async () => { const r = await acao(`/clubes/${id}/codigos`); if (r.ok) setCodigo(r.dados); }}>Gerar código de convite</button>{' '}
-              <button onClick={() => confirm('Sair do clube?') && acao(`/clubes/${id}/sair`, 'DELETE').then(voltar)}>Sair do clube</button>
-              {codigo && <p style={{ marginTop: 10 }}>Código (guarde, só aparece agora): <b>{codigo.codigo}</b><br />Link: {codigo.link}</p>}
-            </div>
-          )}
-          {gestor && c.status === 'ativo' && (
-            <div className="cartao">
-              <Campo rotulo="Convidar por @usuário ou e-mail exato" value={alvo} onChange={(e) => setAlvo(e.target.value)} />
-              <button className="primario" onClick={() => acao(`/clubes/${id}/convidar`, 'POST', { alvo })}>Enviar convite</button>
-            </div>
-          )}
-          {pedidos.length > 0 && (
-            <div className="cartao">
-              <h4 style={{ marginTop: 0 }}>Pedidos de participação</h4>
-              {pedidos.map((p) => (
-                <p key={p.id}>
-                  {p.nome} (@{p.username}) <button onClick={() => acao(`/clubes/${id}/pedidos/${p.id}/aceitar`)}>Aceitar</button>{' '}
-                  <button onClick={() => acao(`/clubes/${id}/pedidos/${p.id}/recusar`)}>Recusar</button>
-                </p>
-              ))}
-            </div>
-          )}
-          {gestor && c.status === 'ativo' && <Participantes id={id} papel={d.meuPapel} aoMudar={carregar} />}
-          {d.meuPapel === 'admin' && c.status === 'ativo' && (
-            <p>
-              <button onClick={() => acao(`/clubes/${id}/prorrogar`)}>Prorrogar +1 semana</button>{' '}
-              <button onClick={() => confirm('Excluir o clube para todos?') && acao(`/clubes/${id}`, 'DELETE').then(voltar)}>Excluir clube</button>
-            </p>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
+const CARTOES_MURAL = ['var(--lavanda)', 'var(--menta)', 'var(--amarelo)', '#f6cbd9', '#d3dffa'];
 
 function Mural({ id }) {
   const [posts, setPosts] = React.useState(null);
   const [texto, setTexto] = React.useState('');
   const [msg, setMsg] = React.useState('');
   const [com, setCom] = React.useState({});
+  const [abertos, setAbertos] = React.useState({});
   const carregar = React.useCallback(async () => {
     const r = await chamar(`/clubes/${id}/mural`);
     if (r.ok) setPosts(r.dados.posts);
@@ -618,70 +569,187 @@ function Mural({ id }) {
     if (r.ok) { setCom({ ...com, [p]: '' }); carregar(); } else setMsg(r.dados.erro || 'Erro.');
   }
   const quando = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  const pill = { background: 'rgba(255,255,255,.75)', color: '#303044', padding: '4px 10px', fontSize: 11 };
   return (
-    <div>
+    <div style={{ display: 'grid', gap: 12 }}>
       <div className="cartao">
-        <textarea rows={2} maxLength={500} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva um recado para o clube…" />
-        <button className="primario" onClick={publicar} disabled={!texto.trim()}>Publicar</button>
-        {msg && <span className="erro"> {msg}</span>}
+        <textarea rows={2} maxLength={500} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Compartilhe um versículo ou um recado com o clube…" style={{ background: 'var(--leve)' }} />
+        <button className="sobre" style={{ background: 'var(--lavanda)', width: '100%', padding: 14, borderRadius: 20, fontWeight: 800, fontSize: '.85rem' }} onClick={publicar} disabled={!texto.trim()}>Publicar no mural</button>
+        {msg && <p className="erro" style={{ marginTop: 8 }}>{msg}</p>}
       </div>
-      {posts && posts.length === 0 && <p>Ainda não há recados. Que tal começar?</p>}
-      {(posts || []).map((p) => (
-        <div key={p.id} className="cartao">
-          <strong>{p.nome}</strong> <small>@{p.username} · {quando(p.quando)}</small>
-          {p.meu && <button className="sutil" style={{ float: 'right' }} onClick={async () => { await chamar(`/clubes/${id}/mural/${p.id}`, { method: 'DELETE' }); carregar(); }}>apagar</button>}
-          <p style={{ margin: '8px 0' }}>{p.texto}</p>
-          <div>
-            {['❤️', '😢', '🎉'].map((e) => (
-              <button key={e} onClick={() => reagir(p.id, e)} style={{ marginRight: 6, background: p.minhas.includes(e) ? 'var(--lavanda)' : undefined }}>{e} {p.reacoes[e] || ''}</button>
-            ))}
+      {posts && posts.length === 0 && <p className="suave" style={{ textAlign: 'center' }}>Ainda não há recados. Que tal começar? 🫧</p>}
+      {(posts || []).map((p, i) => (
+        <div key={p.id} className="pastel g" style={{ background: CARTOES_MURAL[i % CARTOES_MURAL.length], padding: 16 }}>
+          <div className="linha-entre" style={{ fontSize: '.75rem', fontWeight: 800 }}>
+            <span>{p.nome} · {quando(p.quando)}</span>
+            {p.meu && <button className="sutil" style={{ color: '#303044' }} onClick={async () => { await chamar(`/clubes/${id}/mural/${p.id}`, { method: 'DELETE' }); carregar(); }}>apagar</button>}
           </div>
-          {p.comentarios.map((k) => (
-            <p key={k.id} style={{ margin: '8px 0 0', fontSize: '.88rem' }}><strong>{k.nome}</strong>: {k.texto}{k.meu && <> <button className="sutil" onClick={async () => { await chamar(`/clubes/${id}/mural/${p.id}/comentarios/${k.id}`, { method: 'DELETE' }); carregar(); }}>apagar</button></>}</p>
-          ))}
-          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <input value={com[p.id] || ''} maxLength={300} onChange={(e) => setCom({ ...com, [p.id]: e.target.value })} placeholder="💬 Comentar…" style={{ margin: 0 }} />
-            <button onClick={() => comentar(p.id)} disabled={!(com[p.id] || '').trim()}>Enviar</button>
+          <p style={{ fontSize: '.85rem', fontWeight: 500, margin: '8px 0 10px' }}>{p.texto}</p>
+          <div className="linha-entre">
+            <div style={{ display: 'flex', gap: 6 }}>
+              {['❤️', '😢', '🎉'].map((e) => <button key={e} onClick={() => reagir(p.id, e)} style={{ ...pill, outline: p.minhas.includes(e) ? '2px solid #303044' : 'none' }}>{e} {p.reacoes[e] || 0}</button>)}
+            </div>
+            <button className="redondo" style={{ background: 'rgba(255,255,255,.8)', color: '#303044', width: 32, height: 32 }} onClick={() => setAbertos({ ...abertos, [p.id]: !abertos[p.id] })} aria-label="Comentários"><Icone nome="balao" tam={15} /></button>
           </div>
+          {(abertos[p.id] || p.comentarios.length > 0) && (
+            <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
+              {p.comentarios.map((k) => (
+                <div key={k.id} style={{ background: 'rgba(255,255,255,.55)', borderRadius: 12, padding: '6px 12px', fontSize: 11 }}>
+                  <strong>{k.nome}</strong>: {k.texto}{k.meu && <> <button className="sutil" style={{ color: '#303044', fontSize: 10 }} onClick={async () => { await chamar(`/clubes/${id}/mural/${p.id}/comentarios/${k.id}`, { method: 'DELETE' }); carregar(); }}>apagar</button></>}
+                </div>
+              ))}
+              {abertos[p.id] && (
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input value={com[p.id] || ''} maxLength={300} onChange={(e) => setCom({ ...com, [p.id]: e.target.value })} placeholder="Escreva um comentário..." style={{ margin: 0, background: 'rgba(255,255,255,.9)', padding: '8px 12px', fontSize: 12 }} />
+                  <button className="escuro" onClick={() => comentar(p.id)} disabled={!(com[p.id] || '').trim()}>Enviar</button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ))}
     </div>
   );
 }
 
-const COR_CLUBE = ['c-azul', 'c-rosa', 'c-verde', 'c-lavanda', 'c-amarelo', 'c-menta'];
-function CartaoClube({ c, i, abrir, extra }) {
-  const dias = c.inicio && c.fim ? Math.round((new Date(c.fim) - new Date(c.inicio)) / 86400000) + 1 : null;
+function DetalheClube({ id, voltar }) {
+  const { avisar } = React.useContext(NavCtx);
+  const [aba, setAba] = React.useState('ranking');
+  const [d, setD] = React.useState(null);
+  const [pedidos, setPedidos] = React.useState([]);
+  const [msg, setMsg] = React.useState('');
+  const [alvo, setAlvo] = React.useState('');
+  const [codigo, setCodigo] = React.useState(null);
+  const [editando, setEditando] = React.useState(false);
+  const [desc, setDesc] = React.useState('');
+  const carregar = React.useCallback(async () => {
+    const r = await chamar('/clubes/' + id);
+    if (!r.ok) return setD(false);
+    setD(r.dados);
+    setDesc(r.dados.clube.descricao || '');
+    if (r.dados.pendencias > 0) {
+      const p = await chamar(`/clubes/${id}/pedidos`);
+      if (p.ok) setPedidos(p.dados.pedidos);
+    } else setPedidos([]);
+  }, [id]);
+  React.useEffect(() => { carregar(); }, [carregar]);
+  if (d === null) return <div className="tela"><Esqueleto /></div>;
+  if (d === false) return <div className="tela"><Cab titulo="Clube" voltar={voltar} /><p>Clube não encontrado.</p></div>;
+  const c = d.clube;
+  const gestor = d.meuPapel === 'admin' || d.meuPapel === 'coadmin';
+  async function acao(caminho, metodo = 'POST', body) {
+    setMsg('');
+    const r = await chamar(caminho, { method: metodo, body });
+    if (!r.ok) setMsg(r.dados.erro || 'Não foi possível concluir.');
+    else if (r.dados.mensagem) setMsg(r.dados.mensagem);
+    carregar();
+    return r;
+  }
+  async function salvarDesc() {
+    const r = await chamar(`/clubes/${id}`, { method: 'PATCH', body: { descricao: desc } });
+    setEditando(false);
+    avisar(r.ok ? 'Descrição atualizada!' : r.dados.erro || 'Erro.');
+    carregar();
+  }
+  const unidade = c.tipo === 'frequencia' ? 'dia(s)' : 'cap.';
+  const ranking = (
+    <div style={{ display: 'grid', gap: 10 }}>
+      {d.ranking.map((x) => (
+        <div key={x.username} className="linha-entre" style={{ borderRadius: 16, padding: 14, background: x.eu ? 'var(--lavanda)' : 'var(--cartao)', border: '1px solid var(--linha)', color: x.eu ? '#303044' : 'var(--tinta)' }}>
+          <span style={{ fontSize: '.85rem', fontWeight: 700 }}>{x.posicao}º {x.nome}{x.eu ? ' (Você)' : ''}{x.concluiuEm && <small style={{ display: 'block', color: 'inherit', opacity: .7 }}>Concluiu em {brDeIso(x.concluiuEm)}</small>}</span>
+          <span style={{ fontSize: '.75rem', fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: 'rgba(255,255,255,.7)', color: '#303044' }}>{x.valor} {unidade}</span>
+        </div>
+      ))}
+      {d.ranking.length === 0 && <p className="suave" style={{ textAlign: 'center' }}>Ninguém no ranking ainda.</p>}
+    </div>
+  );
+  const dur = duracao(c);
   return (
-    <button className={`pastel ${COR_CLUBE[i % COR_CLUBE.length]}`} style={{ cursor: 'pointer', fontSize: 'inherit' }} onClick={abrir}>
-      <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span className="pilula">{c.tipo === 'frequencia' ? 'Frequência' : 'Livros'}{dias ? ` · ${dias}d` : ''}</span>
-        <span aria-label={c.privacidade === 'privado' ? 'Privado' : 'Público'} style={{ opacity: .7 }}>{c.privacidade === 'privado' ? '🔒' : '🌐'}</span>
-      </span>
-      <h3 style={{ fontSize: '1.4rem' }}>{c.nome}</h3>
-      <small>{extra || (c.papel === 'admin' ? 'Você administra' : 'Participando')}</small>
-    </button>
+    <div className="tela">
+      <Cab titulo={c.nome} voltar={voltar} subtitulo={<><small style={{ display: 'block', fontWeight: 700 }}>{c.tipo === 'frequencia' ? 'Frequência' : `Livro: ${c.livroNome}`}{dur ? ` · ${dur} dias` : ''} · {c.status === 'encerrado' ? 'Encerrado' : c.comecou ? 'Em andamento' : 'Ainda não começou'}</small>{c.descricao && <small style={{ display: 'block' }}>{c.descricao}</small>}</>} />
+      {!d.meuPapel && c.status === 'ativo' && (d.pedidoPendente ? <p>Pedido enviado. Aguarde a aprovação.</p> : <button className="lima" onClick={() => acao(`/clubes/${id}/solicitar`)}>Pedir para participar</button>)}
+      {d.meuPapel ? (
+        <div className="pill-grupo" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          {[['ranking', 'Ranking'], ['mural', 'Mural'], ['pessoas', 'Participantes']].map(([k, n]) => <button key={k} className={aba === k ? 'sel' : ''} onClick={() => setAba(k)}>{n}{k === 'pessoas' && d.pendencias > 0 ? ` (${d.pendencias})` : ''}</button>)}
+        </div>
+      ) : ranking}
+      {msg && <p>{msg}</p>}
+      {d.meuPapel && aba === 'ranking' && ranking}
+      {d.meuPapel && aba === 'mural' && <Mural id={id} />}
+      {d.meuPapel && aba === 'pessoas' && (
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div className="cartao" style={{ borderRadius: 16, padding: 14 }}>
+            <div className="linha-entre"><small style={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em' }}>Descrição do clube</small>{gestor && <button className="redondo" style={{ width: 28, height: 28 }} onClick={() => setEditando(!editando)} aria-label="Editar descrição"><Icone nome="lapis" tam={13} /></button>}</div>
+            {!editando ? <p style={{ fontSize: '.75rem', fontWeight: 500, margin: '6px 0 0' }}>{c.descricao || 'Sem descrição ainda.'}</p> : (
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><input value={desc} maxLength={500} onChange={(e) => setDesc(e.target.value)} style={{ margin: 0, padding: '8px 12px', fontSize: 12 }} /><button className="sobre" style={{ background: 'var(--lima)' }} onClick={salvarDesc}>Salvar</button></div>
+            )}
+          </div>
+          {c.status === 'ativo' && !codigo && <button className="lima" style={{ padding: 12, fontSize: '.8rem' }} onClick={async () => { const r = await acao(`/clubes/${id}/codigos`); if (r.ok) setCodigo(r.dados); }}>+ Convidar amigo para o clube</button>}
+          {codigo && (
+            <div className="pastel c-lavanda linha-entre" style={{ borderRadius: 16, padding: 14 }}>
+              <div style={{ minWidth: 0 }}><small style={{ fontWeight: 700, textTransform: 'uppercase', color: 'inherit', opacity: .7 }}>Código de convite</small><div style={{ fontSize: '1rem', fontWeight: 800, letterSpacing: '.05em', wordBreak: 'break-all' }}>{codigo.codigo}</div><small style={{ color: 'inherit', opacity: .7 }}>Guarde: só aparece agora.</small></div>
+              <button className="escuro" onClick={async () => { try { await navigator.clipboard.writeText(codigo.link || codigo.codigo); avisar('Link de convite copiado!'); } catch { avisar('Copie o código manualmente.'); } }}>Copiar</button>
+            </div>
+          )}
+          {gestor && c.status === 'ativo' && (
+            <div className="cartao" style={{ borderRadius: 16, padding: 14 }}>
+              <input placeholder="Convidar por @usuário ou e-mail exato" value={alvo} onChange={(e) => setAlvo(e.target.value)} />
+              <button className="escuro" onClick={() => acao(`/clubes/${id}/convidar`, 'POST', { alvo })}>Enviar convite</button>
+            </div>
+          )}
+          {pedidos.length > 0 && (
+            <div className="cartao" style={{ borderRadius: 16, padding: 14 }}>
+              <h4>Pedidos de participação</h4>
+              {pedidos.map((p) => (
+                <div key={p.id} className="linha-entre" style={{ padding: '6px 0', fontSize: '.8rem' }}>
+                  <span>{p.nome} <small>@{p.username}</small></span>
+                  <span><button onClick={() => acao(`/clubes/${id}/pedidos/${p.id}/aceitar`)}>Aceitar</button> <button onClick={() => acao(`/clubes/${id}/pedidos/${p.id}/recusar`)}>Recusar</button></span>
+                </div>
+              ))}
+            </div>
+          )}
+          <Participantes id={id} papel={d.meuPapel} aoMudar={carregar} />
+          {d.meuPapel === 'admin' && c.status === 'ativo' && (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => acao(`/clubes/${id}/prorrogar`)}>Prorrogar +1 semana</button>
+              <button onClick={() => confirm('Excluir o clube para todos?') && acao(`/clubes/${id}`, 'DELETE').then(voltar)}>Excluir clube</button>
+            </div>
+          )}
+          {c.status === 'ativo' && <button className="perigo" style={{ marginTop: 6 }} onClick={() => confirm('Sair do clube?') && acao(`/clubes/${id}/sair`, 'DELETE').then(() => { avisar(`Você saiu do clube ${c.nome}`); voltar(); })}>Sair do clube</button>}
+        </div>
+      )}
+    </div>
   );
 }
 
 function Clubes() {
-  const [meus, setMeus] = React.useState({ ativos: [], encerrados: [] });
+  const { avisar } = React.useContext(NavCtx);
+  const usuario = React.useContext(UsuarioCtx);
+  const [meus, setMeus] = React.useState(null);
   const [descobrir, setDescobrir] = React.useState([]);
   const [convites, setConvites] = React.useState([]);
   const [aberto, setAberto] = React.useState(null);
   const [criando, setCriando] = React.useState(false);
   const [codigo, setCodigo] = React.useState(new URLSearchParams(location.search).get('clube') || '');
   const [msg, setMsg] = React.useState('');
-  const usuario = React.useContext(UsuarioCtx);
+  const [modo, setModo] = React.useState(() => { try { return localStorage.getItem('clubesModo') || 'compacto'; } catch { return 'compacto'; } });
+  const [menu, setMenu] = React.useState(false);
+  const [idx, setIdx] = React.useState(0);
+  const [expandido, setExpandido] = React.useState(null);
+  const [rankings, setRankings] = React.useState({});
+  const [resumo, setResumo] = React.useState(null);
   const carregar = React.useCallback(async () => {
     const [a, b, c] = await Promise.all([chamar('/clubes/meus'), chamar('/clubes/descobrir'), chamar('/clubes/convites-recebidos')]);
     if (a.ok) setMeus(a.dados);
     if (b.ok) setDescobrir(b.dados.clubes);
     if (c.ok) setConvites(c.dados.convites);
   }, []);
+  React.useEffect(() => { carregar(); }, [carregar]);
   React.useEffect(() => {
-    carregar();
-  }, [carregar]);
+    if (!meus || modo === 'compacto') return;
+    meus.ativos.forEach(async (c) => { const r = await chamar('/clubes/' + c.id); if (r.ok) setRankings((x) => ({ ...x, [c.id]: r.dados })); });
+    chamar('/leituras/resumo').then((r) => r.ok && setResumo(r.dados));
+  }, [meus, modo]);
   React.useEffect(() => {
     function ao(e) {
       const m = String(e.detail).match(/^\/clubes\/(\d+)$/);
@@ -689,41 +757,131 @@ function Clubes() {
       else if (String(e.detail).startsWith('/clubes')) setAberto(null);
       else return;
       carregar();
-      setTimeout(() => document.getElementById('secao-clubes')?.scrollIntoView({ behavior: 'smooth' }), 50);
     }
     window.addEventListener('abrir-link', ao);
     return () => window.removeEventListener('abrir-link', ao);
   }, [carregar]);
-  if (aberto) return <div id="secao-clubes"><DetalheClube id={aberto} voltar={() => { setAberto(null); carregar(); }} /></div>;
+  const trocarModo = (m) => { setModo(m); setMenu(false); try { localStorage.setItem('clubesModo', m); } catch { /* sem armazenamento */ } };
+
+  if (aberto) return <DetalheClube id={aberto} voltar={() => { setAberto(null); carregar(); }} />;
+  if (criando) return <CriarClube usuario={usuario} voltar={() => setCriando(false)} aoCriar={(id) => { setCriando(false); setAberto(id); carregar(); }} />;
+
   async function entrar() {
     const r = await chamar('/clubes/entrar', { method: 'POST', body: { codigo } });
-    if (r.ok) { setCodigo(''); setAberto(r.dados.id); } else setMsg(r.dados.erro || 'Código inválido.');
+    if (r.ok) { setCodigo(''); avisar('Código enviado! Bem-vinda ao clube.'); setAberto(r.dados.id); } else setMsg(r.dados.erro || 'Código inválido.');
   }
   async function responder(id, aceitar) {
     await chamar(`/clubes/convites-recebidos/${id}/${aceitar ? 'aceitar' : 'recusar'}`, { method: 'POST' });
     carregar();
   }
+  async function pedir(id) {
+    const r = await chamar(`/clubes/${id}/solicitar`, { method: 'POST' });
+    avisar(r.ok ? 'Solicitação enviada ao admin!' : r.dados.erro || 'Erro.');
+    setExpandido(null);
+  }
+  const ativos = meus?.ativos || [];
+  const atual = ativos.length ? ativos[idx % ativos.length] : null;
+  const rk = atual && rankings[atual.id];
   return (
-    <section id="secao-clubes">
+    <div className="tela">
+      <TopBar />
+      <div className="linha-entre" style={{ position: 'relative' }}>
+        <h1>Clubes</h1>
+        <button className="redondo sobre" style={{ background: 'var(--lavanda)' }} onClick={() => setMenu(!menu)} aria-label="Modo de visualização"><Icone nome="olho" tam={18} /></button>
+        {menu && (
+          <div style={{ position: 'absolute', right: 0, top: 44, zIndex: 30, display: 'flex', gap: 4, padding: 6, borderRadius: 16, background: 'var(--cartao)', border: '1px solid var(--linha)', boxShadow: '0 20px 25px -5px rgba(0,0,0,.14)' }}>
+            {[['compacto', '☰'], ['carrossel', '▭'], ['painel', '⊞']].map(([k, s]) => <button key={k} aria-label={k} onClick={() => trocarModo(k)} style={{ width: 40, height: 40, borderRadius: 12, background: modo === k ? 'var(--lima)' : 'transparent', color: '#303044', padding: 0, fontSize: '1rem' }}>{s}</button>)}
+          </div>
+        )}
+      </div>
+
       {convites.map((i) => (
-        <p key={i.id}>Convite para "{i.nome}" <button onClick={() => responder(i.id, true)}>Aceitar</button> <button onClick={() => responder(i.id, false)}>Recusar</button></p>
+        <div key={i.id} className="pastel c-lavanda"><div style={{ fontWeight: 800, marginBottom: 8 }}>Convite para "{i.nome}"</div><button className="escuro" onClick={() => responder(i.id, true)}>Aceitar</button> <button onClick={() => responder(i.id, false)}>Recusar</button></div>
       ))}
-      {meus.ativos.length === 0 && <p>Você ainda não participa de nenhum clube.</p>}
-      {meus.ativos.map((c, i) => <CartaoClube key={c.id} c={c} i={i} abrir={() => setAberto(c.id)} />)}
-      {meus.encerrados.length > 0 && (
-        <>
-          <h4>Histórico</h4>
-          <ul>{meus.encerrados.map((c) => <li key={c.id}><button onClick={() => setAberto(c.id)}>{c.nome}</button></li>)}</ul>
-        </>
+
+      <ClubeAno />
+
+      {meus === null && <><div className="esqueleto" style={{ height: 120 }} /><div className="esqueleto" style={{ height: 120 }} /></>}
+      {meus && ativos.length === 0 && <p className="suave" style={{ textAlign: 'center' }}>Você ainda não participa de nenhum clube. 🫧</p>}
+
+      {modo === 'compacto' && ativos.map((c, i) => <CartaoClube key={c.id} c={c} i={i} abrir={() => setAberto(c.id)} />)}
+
+      {modo === 'carrossel' && atual && (
+        <div style={{ display: 'grid', gap: 12 }}>
+          <div className="pastel g" style={{ background: atual.cor || COR_CLUBE[idx % ativos.length % 6], position: 'relative', cursor: 'pointer', boxShadow: '0 18px 38px -18px rgba(48,48,68,.22)' }} onClick={() => setAberto(atual.id)}>
+            <button className="redondo" style={{ position: 'absolute', left: 8, top: '50%', background: 'rgba(255,255,255,.6)', color: '#303044' }} onClick={(e) => { e.stopPropagation(); setIdx((idx + ativos.length - 1) % ativos.length); }}>‹</button>
+            <button className="redondo" style={{ position: 'absolute', right: 8, top: '50%', background: 'rgba(255,255,255,.6)', color: '#303044' }} onClick={(e) => { e.stopPropagation(); setIdx((idx + 1) % ativos.length); }}>›</button>
+            <div className="linha-entre" style={{ marginBottom: 12 }}>
+              <span className="pilula">{atual.tipo === 'frequencia' ? 'Frequência' : 'Livros'}{duracao(atual) ? ` · ${duracao(atual)}d` : ''}</span>
+              <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Icone nome={atual.privacidade === 'privado' ? 'cadeado' : 'globo'} tam={15} /><span className="pilula">{(idx % ativos.length) + 1}/{ativos.length}</span></span>
+            </div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{atual.nome}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 16px' }}><PilhaAvatares iniciais={atual.iniciais} /><span style={{ fontSize: '.75rem', fontWeight: 600, opacity: .75 }}>{atual.membros} participantes</span></div>
+            <div style={{ background: '#fff', borderRadius: 22, padding: 16 }}>
+              <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em', opacity: .6, marginBottom: 8 }}>Ranking em destaque</div>
+              {(rk?.ranking || []).slice(0, 5).map((x, i) => (
+                <div key={x.username} className="linha-entre" style={{ fontSize: '.75rem', fontWeight: 700, padding: '4px 8px', borderRadius: 12, background: i === 0 ? '#f4f0ff' : 'none' }}>
+                  <span>{x.posicao}º {x.nome}</span><span>{x.valor} {atual.tipo === 'frequencia' ? 'dias' : 'cap.'}</span>
+                </div>
+              ))}
+              {!rk && <div className="esqueleto" style={{ height: 60 }} />}
+              {rk && rk.ranking.length === 0 && <small>Ninguém no ranking ainda.</small>}
+            </div>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
+            {ativos.map((_, k) => <span key={k} style={{ height: 6, borderRadius: 3, width: k === idx % ativos.length ? 18 : 6, background: k === idx % ativos.length ? '#303044' : 'rgba(48,48,68,.2)', transition: 'all .2s' }} />)}
+          </div>
+        </div>
       )}
-      <h4>Entrar com código</h4>
-      <Campo rotulo="Código do convite" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
-      <button onClick={entrar}>Entrar</button> {msg && <span style={estilo.erro}>{msg}</span>}
-      <h4>Clubes públicos</h4>
-      {descobrir.length === 0 && <p>Nenhum clube público no momento.</p>}
-      {descobrir.map((c, i) => <CartaoClube key={c.id} c={{ ...c, privacidade: 'publico' }} i={i + 1} abrir={() => setAberto(c.id)} extra={`${c.membros} participante${c.membros === 1 ? '' : 's'}`} />)}
-      {criando ? <CriarClube usuario={usuario} aoCriar={(id) => { setCriando(false); setAberto(id); }} /> : <button className="primario" style={{ width: '100%' }} onClick={() => setCriando(true)}>+ Criar clube</button>}
-    </section>
+
+      {modo === 'painel' && (
+        <div style={{ display: 'grid', gap: 10 }}>
+          <div className="grade2">
+            <div className="pastel c-menta"><div className="sub-numero">Frequência geral</div><div className="numero">{resumo ? resumo.diasLidos : '–'} dias</div></div>
+            <div className="pastel c-lavanda"><div className="sub-numero">Capítulos lidos</div><div className="numero">{resumo ? resumo.capitulosLidos : '–'} cap.</div></div>
+          </div>
+          {ativos.map((c) => {
+            const eu = rankings[c.id]?.ranking.find((x) => x.eu);
+            return (
+              <div key={c.id} className="cartao linha-entre" style={{ borderRadius: 16, cursor: 'pointer' }} onClick={() => setAberto(c.id)}>
+                <div><div style={{ fontSize: '.85rem', fontWeight: 800 }}>{c.nome}</div><small>Foco: {c.tipo === 'frequencia' ? 'Frequência' : 'Livro'}</small></div>
+                <span className="sobre" style={{ background: 'var(--lima)', padding: '4px 12px', borderRadius: 999, fontSize: '.75rem', fontWeight: 800 }}>{eu ? `Posição ${eu.posicao}º` : '–'}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {descobrir.length > 0 && <h3 style={{ marginTop: 20 }}>Clubes públicos</h3>}
+      {descobrir.map((c, i) => (
+        <CartaoClube key={c.id} c={{ ...c, privacidade: 'publico', cor: c.cor }} i={i + 1} abrir={() => setExpandido(expandido === c.id ? null : c.id)}>
+          {expandido === c.id && (
+            <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(48,48,68,.12)', display: 'flex', gap: 8 }}>
+              <button className="escuro" style={{ flex: 1 }} onClick={() => pedir(c.id)}>Pedir para participar</button>
+              <button style={{ flex: 1, background: 'rgba(255,255,255,.85)', color: '#303044', borderRadius: 12 }} onClick={() => document.getElementById('campo-codigo')?.focus()}>Eu tenho um código</button>
+            </div>
+          )}
+        </CartaoClube>
+      ))}
+
+      <div className="cartao" style={{ borderRadius: 16 }}>
+        <small style={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em' }}>Tenho um código de convite</small>
+        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+          <input id="campo-codigo" placeholder="Digite o código do clube" value={codigo} onChange={(e) => setCodigo(e.target.value)} style={{ margin: 0 }} />
+          <button className="escuro" onClick={entrar}>Entrar</button>
+        </div>
+        {msg && <p className="erro" style={{ marginTop: 6 }}>{msg}</p>}
+      </div>
+
+      <button className="lima" onClick={() => setCriando(true)}>+ Criar clube</button>
+
+      {meus?.encerrados.length > 0 && (
+        <details>
+          <summary>Histórico</summary>
+          {meus.encerrados.map((c, i) => <div key={c.id} style={{ marginTop: 8 }}><CartaoClube c={c} i={i} abrir={() => setAberto(c.id)} /></div>)}
+        </details>
+      )}
+    </div>
   );
 }
 
@@ -892,35 +1050,54 @@ function useAbrirPorLink(rota, abrir, ref) {
 }
 const avisarEstante = () => window.dispatchEvent(new Event('estante-mudou'));
 
+const PASTAS = [
+  ['livros', 'Livros', 'Confira as recomendações de livros', 'var(--lavanda)'],
+  ['musicas', 'Músicas', 'Não paro de escutar...', 'var(--menta)'],
+  ['filmes', 'Vale a pena ver', 'Filmes e séries que ficam com a gente', 'var(--amarelo)'],
+  ['estante', 'Na sua estante', 'Seus livros, filmes e músicas salvas', 'var(--rosa)'],
+];
+
+function Pastas({ aoEscolher }) {
+  return (
+    <div className="pastas">
+      {PASTAS.map(([k, nome, sub, cor], i) => (
+        <div key={k} role="button" tabIndex={0} onClick={() => aoEscolher(k)} onKeyDown={(e) => e.key === 'Enter' && aoEscolher(k)} style={{ background: cor }}>
+          <div className="t">{nome}</div><div className="s">{sub}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function PreviaPublica() {
+  const { ir } = React.useContext(NavCtx);
   const [cat, setCat] = React.useState(null);
   const [obras, setObras] = React.useState([]);
   async function abrir(c) {
+    if (c === 'estante') { ir('entrar'); return; }
     if (cat === c) return setCat(null);
     setCat(c);
     const r = await chamar(`/publico/descobrir/previa/${c}`);
     setObras(r.ok ? r.dados.obras : []);
   }
   return (
-    <section>
-      <h2>Descobrir</h2>
-      {Object.entries(ROTULO_CAT).map(([c, nome]) => (
-        <div key={c}>
-          <button onClick={() => abrir(c)}>{nome}</button>
-          {cat === c && (
-            <div>
-              {obras.length === 0 && <p>Ainda sem recomendações.</p>}
-              {obras.map((o, i) => <p key={i}><strong>{o.titulo}</strong>{sufixoObra(o, cat)} · {o.ups} UPs · {o.comentarios} comentários</p>)}
-              <p><em>Para ver mais, entre ou peça um convite.</em></p>
-            </div>
-          )}
+    <>
+      <h1>Descobrir</h1>
+      <Pastas aoEscolher={abrir} />
+      {cat && (
+        <div className="cartao g">
+          <h3 style={{ marginBottom: 8 }}>{ROTULO_CAT[cat]}</h3>
+          {obras.length === 0 && <p className="suave">Ainda sem recomendações.</p>}
+          {obras.map((o, i) => <div key={i} className="linha-entre" style={{ padding: '6px 0' }}><span><strong>{o.titulo}</strong><small style={{ display: 'block' }}>{sufixoObra(o, cat).replace(/^ — /, '')}</small></span><small>🎈 {o.ups} · 💬 {o.comentarios}</small></div>)}
+          <p style={{ margin: '10px 0 0' }}><em>Para ver mais, entre ou peça um convite.</em></p>
+          <button className="lima" style={{ marginTop: 10 }} onClick={() => ir('entrar')}>Entrar para ver tudo</button>
         </div>
-      ))}
-    </section>
+      )}
+    </>
   );
 }
 
-function BuscaObra({ categoria, rotuloAcao, aoEscolher, aoPedir }) {
+function BuscaObra({ categoria, rotuloAcao, aoPedir }) {
   const [q, setQ] = React.useState('');
   const [res, setRes] = React.useState(null);
   const [msg, setMsg] = React.useState('');
@@ -932,35 +1109,46 @@ function BuscaObra({ categoria, rotuloAcao, aoEscolher, aoPedir }) {
   }
   return (
     <div>
-      <form onSubmit={buscar}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar obra…" /> <button>Buscar</button>
+      <form onSubmit={buscar} style={{ display: 'flex', gap: 8 }}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={categoria === 'musicas' ? 'Nome da música ou cantor…' : categoria === 'filmes' ? 'Nome do filme ou série…' : 'Nome do livro ou autor…'} style={{ margin: 0 }} />
+        <button className="escuro">Buscar</button>
       </form>
-      {msg && <p style={estilo.erro}>{msg}</p>}
-      {res && res.length === 0 && <p>Nada encontrado.</p>}
+      {msg && <p className="erro" style={{ marginTop: 8 }}>{msg}</p>}
+      {res && res.length === 0 && <p className="suave" style={{ marginTop: 8 }}>Nada encontrado.</p>}
       {res && res.map((o) => (
-        <p key={o.fonteId}>{o.titulo}{sufixoObra(o, categoria)} {rotuloAcao.map(([rot, fn]) => <button key={rot} onClick={() => fn(o)}>{rot}</button>)}</p>
+        <div key={o.fonteId} className="cartao" style={{ borderRadius: 16, padding: 12, marginTop: 8 }}>
+          <div style={{ fontSize: '.85rem', fontWeight: 800 }}>{o.titulo}</div>
+          <small>{sufixoObra(o, categoria).replace(/^ — /, '')}</small>
+          <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>{rotuloAcao.map(([rot, fn]) => <button key={rot} className={rot === 'Recomendar' ? 'escuro' : ''} onClick={() => fn(o)}>{rot}</button>)}</div>
+        </div>
       ))}
-      {res && aoPedir && <p><button onClick={aoPedir}>Não encontrou o que procurava?</button></p>}
+      {res && aoPedir && <p style={{ marginTop: 8 }}><button className="sutil" onClick={aoPedir}>Não encontrou o que procurava?</button></p>}
     </div>
   );
 }
 
 function Descobrir() {
-  const [aberto, setAberto] = React.useState(true);
-  const topoRef = React.useRef(null);
-  useAbrirPorLink('/descobrir', () => setAberto(true), topoRef);
-  const [cat, setCat] = React.useState('livros');
+  const { ir, avisar } = React.useContext(NavCtx);
+  const [cat, setCat] = React.useState(null);
   const [ordem, setOrdem] = React.useState('melhores');
   const [obras, setObras] = React.useState([]);
   const [det, setDet] = React.useState(null);
   const [texto, setTexto] = React.useState('');
-  const [msg, setMsg] = React.useState('');
+  const [form, setForm] = React.useState(false);
+  const [busca, setBusca] = React.useState(false);
+  const [filtro, setFiltro] = React.useState('');
+  const topoRef = React.useRef(null);
+  React.useEffect(() => {
+    const ao = (e) => { if (e.detail === '/descobrir') setCat(null); };
+    window.addEventListener('abrir-link', ao);
+    return () => window.removeEventListener('abrir-link', ao);
+  }, []);
   const carregar = React.useCallback(async () => {
+    if (!cat) return;
     const r = await chamar(`/descobrir/categoria/${cat}`);
     if (r.ok) setObras(r.dados.obras);
   }, [cat]);
-  React.useEffect(() => { if (aberto) { carregar(); setDet(null); } }, [aberto, carregar]);
-  if (!aberto) return <p ref={topoRef}><button onClick={() => setAberto(true)}>Descobrir</button></p>;
+  React.useEffect(() => { setDet(null); setForm(false); setBusca(false); setFiltro(''); carregar(); }, [cat, carregar]);
 
   async function abrirObra(id) {
     const r = await chamar(`/descobrir/obras/${id}`);
@@ -968,8 +1156,9 @@ function Descobrir() {
   }
   async function recomendar(o) {
     const r = await chamar('/descobrir/recomendar', { method: 'POST', body: { ref: o.ref } });
-    if (!r.ok) return setMsg(r.dados.erro || 'Erro.');
-    setMsg(r.dados.existente ? 'Esta obra já estava recomendada. Você pode dar UP, comentar ou dizer "Eu também recomendo".' : 'Recomendação publicada!');
+    if (!r.ok) return avisar(r.dados.erro || 'Erro.');
+    avisar(r.dados.existente ? 'Esta obra já estava recomendada. Dê UP, comente ou diga "Eu também recomendo".' : 'Recomendação adicionada!');
+    setForm(false);
     await carregar();
     abrirObra(r.dados.id);
   }
@@ -977,9 +1166,9 @@ function Descobrir() {
     const t = window.prompt('Qual obra você procurava? (título e autor)');
     if (!t) return;
     const r = await chamar('/descobrir/pedidos', { method: 'POST', body: { categoria: cat, texto: t } });
-    setMsg(r.ok ? 'Pedido enviado à administração.' : r.dados.erro || 'Erro.');
+    avisar(r.ok ? 'Pedido enviado à administração.' : r.dados.erro || 'Erro.');
   }
-  async function up(id) { await chamar(`/descobrir/obras/${id}/up`, { method: 'POST' }); await carregar(); if (det) abrirObra(id); }
+  async function up(id) { await chamar(`/descobrir/obras/${id}/up`, { method: 'POST' }); await carregar(); if (det?.obra.id === id) abrirObra(id); }
   async function tambem(id) {
     const t = window.prompt('Eu também recomendo porque… (opcional)') ?? null;
     if (t === null) return;
@@ -988,117 +1177,163 @@ function Descobrir() {
   }
   async function comentar(id) {
     const r = await chamar(`/descobrir/obras/${id}/comentarios`, { method: 'POST', body: { texto } });
-    if (r.ok) { setTexto(''); abrirObra(id); carregar(); } else setMsg(r.dados.erro || 'Erro.');
+    if (r.ok) { setTexto(''); abrirObra(id); carregar(); } else avisar(r.dados.erro || 'Erro.');
   }
   async function estante(id, colecao) {
     const r = await chamar(`/estante/de-obra/${id}`, { method: 'POST', body: { colecao } });
-    setMsg(r.ok ? `Guardado em "${colecao === 'quero' ? QUERO[cat] : FEITO[cat]}" na sua estante.` : r.dados.erro || 'Erro.');
-    if (r.ok) { avisarEstante(); carregar(); if (det) abrirObra(id); }
+    avisar(r.ok ? (colecao === 'quero' ? 'Salvo na sua estante!' : `Guardado em "${FEITO[cat]}".`) : r.dados.erro || 'Erro.');
+    if (r.ok) { avisarEstante(); carregar(); if (det?.obra.id === id) abrirObra(id); }
   }
   async function favoritar(id) {
     const r = await chamar(`/estante/favorito/de-obra/${id}`, { method: 'POST' });
-    if (r.ok) { setMsg(r.dados.favorito ? 'Adicionado aos seus favoritos.' : 'Removido dos favoritos.'); avisarEstante(); carregar(); if (det) abrirObra(id); }
+    if (r.ok) { avisar(r.dados.favorito ? 'Salvo nos favoritos!' : 'Removido dos favoritos'); avisarEstante(); carregar(); if (det?.obra.id === id) abrirObra(id); }
   }
 
+  if (!cat) {
+    return (
+      <div className="tela" ref={topoRef}>
+        <TopBar />
+        <div className="linha-entre"><h1>Descobrir</h1><button className="sobre" style={{ background: 'var(--lavanda)' }} onClick={() => ir('estante')}>Na sua estante</button></div>
+        <Pastas aoEscolher={(k) => (k === 'estante' ? ir('estante') : setCat(k))} />
+        <p className="rodape">Dados de livros: Open Library. Músicas: Deezer e MusicBrainz. Filmes e séries: este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>
+      </div>
+    );
+  }
+  const lista = obras
+    .filter((o) => !filtro.trim() || `${o.titulo} ${o.autor || ''}`.toLowerCase().includes(filtro.toLowerCase()))
+    .sort((x, y) => (ordem === 'recentes' ? y.id - x.id : 0));
   return (
-    <section ref={topoRef}>
-      <div className="pastas">
-        {[['livros', 'c-lavanda', 'Confira as recomendações de livros'], ['musicas', 'c-menta', 'Não paro de escutar…'], ['filmes', 'c-amarelo', 'Filmes e séries que ficam com a gente']].map(([c, cor, sub]) => (
-          <button key={c} className={`${cor} ${c === cat ? 'sel' : ''}`} onClick={() => setCat(c)}>{ROTULO_CAT[c]}<small>{sub}</small></button>
-        ))}
-      </div>
-      <h3>Recomendar</h3>
-      <BuscaObra categoria={cat} rotuloAcao={[['Recomendar', recomendar]]} aoPedir={pedir} />
-      {msg && <p>{msg}</p>}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3>{ordem === 'melhores' ? 'Mais recomendados' : 'Recentes'}</h3>
-        <button onClick={() => setOrdem(ordem === 'melhores' ? 'recentes' : 'melhores')}>{ordem === 'melhores' ? 'Ver recentes' : 'Ver melhores'}</button>
-      </div>
-      {obras.length === 0 && <p>Ainda sem recomendações.</p>}
-      {[...obras].sort((x, y) => (ordem === 'recentes' ? y.id - x.id : 0)).map((o) => (
-        <div key={o.id} className="cartao" style={{ margin: '10px 0' }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-            <div style={{ flex: 1, cursor: 'pointer' }} onClick={() => abrirObra(o.id)}>
-              <strong style={{ fontSize: '1rem' }}>{o.titulo}</strong>
-              <br /><small>{sufixoObra(o, cat).replace(/^ — /, '')}</small>
-            </div>
-            <button className="redondo" onClick={() => favoritar(o.id)} aria-label={o.euFavorito ? 'Remover dos favoritos' : 'Favoritar'} style={{ background: o.euFavorito ? '#ffe49a' : undefined, color: o.euFavorito ? '#8a6500' : undefined }}>{o.euFavorito ? '★' : '☆'}</button>
-            <button className="redondo" onClick={() => estante(o.id, 'quero')} disabled={o.minhaColecao === 'quero'} aria-label="Salvar" style={{ background: o.minhaColecao === 'quero' ? '#c6dcf9' : undefined, color: o.minhaColecao === 'quero' ? '#204a87' : undefined, opacity: 1 }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill={o.minhaColecao === 'quero' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
-            </button>
-          </div>
-          <div style={{ marginTop: 8 }}>
-            <button onClick={() => up(o.id)} style={{ background: o.euUp ? 'var(--lavanda)' : undefined }}>🎈 {o.ups} UP</button>{' '}
-            <button onClick={() => abrirObra(o.id)}>💬 {o.comentarios}</button>
-          </div>
+    <div className="tela" ref={topoRef}>
+      <div className="cab">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><button className="redondo" onClick={() => setCat(null)} aria-label="Voltar">‹</button><h1 style={{ fontSize: '1.25rem' }}>{ROTULO_CAT[cat]}</h1></div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button className="redondo sobre" style={{ background: '#eef4c8' }} onClick={() => setForm(!form)} aria-label="Recomendar"><Icone nome="mais" tam={17} traco={2.2} /></button>
+          <button className="redondo" onClick={() => setBusca(!busca)} aria-label="Buscar"><Icone nome="busca" tam={17} /></button>
         </div>
-      ))}
-      {det && (
-        <div className="cartao">
-          <h3 style={{ marginTop: 0 }}>{det.obra.titulo}{sufixoObra(det.obra, cat)}</h3>
-          <p>Recomendada por {det.obra.recomendadaPor ?? 'alguém'} · {det.obra.ups} UPs</p>
-          {det.recomendacoes.map((r, i) => <p key={i}>👍 {r.nome}{r.texto ? `: ${r.texto}` : ''}</p>)}
-          <p>
-            <button onClick={() => tambem(det.obra.id)}>Eu também recomendo</button>{' '}
-            <button onClick={() => favoritar(det.obra.id)}>{det.obra.euFavorito ? '♥ Favorito' : '♡ Favoritar'}</button>{' '}
-            <button onClick={() => estante(det.obra.id, 'quero')} disabled={det.obra.minhaColecao === 'quero'}>{det.obra.minhaColecao === 'quero' ? `Salvo (${QUERO[cat]})` : `Salvar (${QUERO[cat]})`}</button>{' '}
-            <button onClick={() => estante(det.obra.id, 'feito')} disabled={det.obra.minhaColecao === 'feito'}>{FEITO[cat]}</button>
-          </p>
-          <h4>Comentários</h4>
-          {det.comentarios.map((k) => <p key={k.id}><strong>{k.nome}</strong>: {k.texto}{k.meu && <> <button onClick={async () => { await chamar(`/descobrir/comentarios/${k.id}`, { method: 'DELETE' }); abrirObra(det.obra.id); carregar(); }}>Apagar</button></>}</p>)}
-          <input value={texto} maxLength={600} onChange={(e) => setTexto(e.target.value)} placeholder="Comentar…" /> <button onClick={() => comentar(det.obra.id)}>Enviar</button>
+      </div>
+      {form && (
+        <div className="cartao g">
+          <div style={{ fontSize: '.75rem', fontWeight: 800, marginBottom: 10 }}>Nova recomendação em {ROTULO_CAT[cat]}</div>
+          <BuscaObra categoria={cat} rotuloAcao={[['Recomendar', recomendar]]} aoPedir={pedir} />
         </div>
       )}
-      <p style={{ fontSize: 12, color: 'var(--suave)' }}>
-        Dados de livros: Open Library. Músicas: Deezer e MusicBrainz. Filmes e séries: este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
-      </p>
-    </section>
+      {busca && <input placeholder={`Buscar em ${ROTULO_CAT[cat]}...`} value={filtro} onChange={(e) => setFiltro(e.target.value)} />}
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 24, borderBottom: '1px solid var(--linha)', paddingBottom: 8 }}>
+        {[['melhores', 'Melhores'], ['recentes', 'Recentes']].map(([k, n]) => <button key={k} onClick={() => setOrdem(k)} style={{ background: 'none', borderRadius: 0, padding: '0 0 6px', fontWeight: 800, fontSize: '.75rem', color: ordem === k ? 'var(--tinta)' : 'var(--suave)', borderBottom: ordem === k ? '2px solid var(--tinta)' : '2px solid transparent' }}>{n}</button>)}
+      </div>
+      {lista.length === 0 && <p className="suave" style={{ textAlign: 'center' }}>Ainda sem recomendações. 🫧</p>}
+      {lista.map((o) => (
+        <div key={o.id} className="cartao g" style={{ padding: 16 }}>
+          <div className="linha-entre" style={{ alignItems: 'flex-start' }}>
+            <div style={{ cursor: 'pointer', minWidth: 0 }} onClick={() => abrirObra(o.id)}>
+              <div style={{ fontSize: '.85rem', fontWeight: 800 }}>{o.titulo}</div>
+              <small>{sufixoObra(o, cat).replace(/^ — /, '')}</small>
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button className="redondo" onClick={() => favoritar(o.id)} aria-label={o.euFavorito ? 'Remover dos favoritos' : 'Favoritar'} style={{ background: o.euFavorito ? 'var(--amarelo)' : 'var(--leve)', color: o.euFavorito ? '#8a6500' : 'var(--suave)', fontSize: '.9rem', width: 32, height: 32 }}>{o.euFavorito ? '★' : '☆'}</button>
+              <button className="redondo" onClick={() => estante(o.id, 'quero')} disabled={o.minhaColecao === 'quero'} aria-label="Salvar na estante" style={{ width: 32, height: 32, opacity: 1, background: o.minhaColecao === 'quero' ? '#c6dcf9' : 'var(--leve)', color: o.minhaColecao === 'quero' ? '#204a87' : 'var(--suave)' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill={o.minhaColecao === 'quero' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" /></svg>
+              </button>
+            </div>
+          </div>
+          <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
+            <button onClick={() => up(o.id)} style={{ background: o.euUp ? 'var(--lavanda)' : 'var(--leve)', color: o.euUp ? '#303044' : undefined }}>🎈 {o.ups}</button>
+            <button onClick={() => (det?.obra.id === o.id ? setDet(null) : abrirObra(o.id))} style={{ color: 'var(--suave)' }}>💬 {o.comentarios}</button>
+          </div>
+          {det?.obra.id === o.id && (
+            <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--linha)', display: 'grid', gap: 6 }}>
+              <small>Recomendada por {det.obra.recomendadaPor ?? 'alguém'}</small>
+              {det.recomendacoes.map((r, i) => <p key={i} style={{ margin: 0, fontSize: '.8rem' }}>👍 <strong>{r.nome}</strong>{r.texto ? `: ${r.texto}` : ''}</p>)}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button onClick={() => tambem(o.id)}>Eu também recomendo</button>
+                <button onClick={() => estante(o.id, 'feito')} disabled={det.obra.minhaColecao === 'feito'}>{FEITO[cat]}</button>
+              </div>
+              {det.comentarios.map((k) => <div key={k.id} style={{ background: 'var(--leve)', borderRadius: 12, padding: '6px 12px', fontSize: 11 }}><strong>{k.nome}</strong>: {k.texto}{k.meu && <> <button className="sutil" style={{ fontSize: 10 }} onClick={async () => { await chamar(`/descobrir/comentarios/${k.id}`, { method: 'DELETE' }); abrirObra(o.id); carregar(); }}>apagar</button></>}</div>)}
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input value={texto} maxLength={600} onChange={(e) => setTexto(e.target.value)} placeholder="Escrever comentário..." style={{ margin: 0, padding: '8px 12px', fontSize: 12 }} />
+                <button className="sobre" style={{ background: 'var(--lima)' }} onClick={() => comentar(o.id)} disabled={!texto.trim()}>Enviar</button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+      <button className="lima" onClick={() => { setForm(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>+ Recomendar</button>
+    </div>
   );
 }
 
+const ABREV = (t = '') => t.split(/\s+/).filter((p) => p.length > 2 || /^\d/.test(p)).slice(0, 2).map((p) => p[0].toUpperCase()).join('') || (t[0] || '?').toUpperCase();
+const FUNDOS_TILE = ['var(--lavanda)', 'var(--menta)', 'var(--amarelo)', '#dde6f9', 'var(--rosa)'];
+
 function Estante() {
-  const [aberto, setAberto] = React.useState(true);
+  const { ir, avisar } = React.useContext(NavCtx);
   const [cat, setCat] = React.useState('livros');
   const [dados, setDados] = React.useState(null);
-  const [msg, setMsg] = React.useState('');
+  const [aberto, setAberto] = React.useState({});
+  const [adicionando, setAdicionando] = React.useState(false);
   const carregar = React.useCallback(async () => { const r = await chamar(`/estante/${cat}`); if (r.ok) setDados(r.dados); }, [cat]);
-  React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
+  React.useEffect(() => { setDados(null); carregar(); }, [carregar]);
   React.useEffect(() => {
     window.addEventListener('estante-mudou', carregar);
     return () => window.removeEventListener('estante-mudou', carregar);
   }, [carregar]);
-  if (!aberto) return <p><button onClick={() => setAberto(true)}>Na sua estante</button></p>;
   async function guardar(o, colecao) {
     const r = await chamar('/estante', { method: 'POST', body: { ref: o.ref, colecao } });
-    setMsg(r.ok ? 'Guardado.' : r.dados.erro || 'Erro.');
+    avisar(r.ok ? 'Salvo na sua estante!' : r.dados.erro || 'Erro.');
     carregar();
   }
+  async function mover(i, col) { await chamar(`/estante/item/${i.id}`, { method: 'PUT', body: { colecao: col.chave === 'feito' ? 'quero' : 'feito' } }); carregar(); }
+  async function remover(i) { await chamar(`/estante/item/${i.id}`, { method: 'DELETE' }); avisar('Removido da estante'); carregar(); }
+  const tile = (i, k, col) => (
+    <div key={i.id} style={{ background: FUNDOS_TILE[k % 5], color: '#303044', borderRadius: 20, padding: 10, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 144 }}>
+      <div className="editorial" style={{ height: 56, borderRadius: 16, background: 'rgba(255,255,255,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.1rem' }}>{ABREV(i.titulo)}</div>
+      <div style={{ marginTop: 8 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.titulo}</div>
+        <div style={{ fontSize: 9, opacity: .75, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(sufixoObra(i, cat) || '').replace(/^ — /, '')}</div>
+        <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+          <button style={{ fontSize: 9, padding: '2px 6px', background: 'rgba(255,255,255,.7)', color: '#303044' }} onClick={() => mover(i, col)}>{col.chave === 'feito' ? '→ Quero' : '→ Já'}</button>
+          <button style={{ fontSize: 9, padding: '2px 6px', background: 'rgba(255,255,255,.7)', color: '#303044' }} onClick={() => remover(i)} aria-label="Remover">✕</button>
+        </div>
+      </div>
+    </div>
+  );
+  const vazio = (k) => <button key={`v${k}`} onClick={() => setAdicionando(true)} style={{ height: 144, borderRadius: 22, border: '1px dashed var(--linha-forte)', background: 'var(--leve)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ width: 32, height: 32, borderRadius: '50%', background: '#fff', color: '#303044', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 2px rgba(0,0,0,.06)' }}>+</span></button>;
+  const ano = new Date().getFullYear();
+  const titulosCol = { livros: { feito: `Livros que li em ${ano}`, quero: 'Quero ler' }, filmes: { feito: 'Já assisti', quero: 'Quero assistir' }, musicas: { feito: 'Minhas músicas', quero: 'Quero ouvir' } }[cat];
   return (
-    <section>
-      <h2>Na sua estante</h2>
-      <div className="alternar">{[['livros', 'Livros'], ['filmes', 'Filmes'], ['musicas', 'Músicas']].map(([c, n]) => <button key={c} disabled={c === cat} onClick={() => setCat(c)}>{n}</button>)}</div>
-      <BuscaObra categoria={cat} rotuloAcao={[[FEITO[cat], (o) => guardar(o, 'feito')], [QUERO[cat], (o) => guardar(o, 'quero')], ['♡ Favoritar', async (o) => { const r = await chamar('/estante/favorito', { method: 'POST', body: { ref: o.ref } }); setMsg(r.ok ? 'Adicionado aos favoritos.' : r.dados.erro || 'Erro.'); carregar(); }]]} />
-      {msg && <p>{msg}</p>}
-      {dados && (
+    <>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="sobre" style={{ background: 'var(--lima)', fontWeight: 800 }} onClick={() => setAdicionando(!adicionando)}>+ Adicionar</button></div>
+      <div className="pill-grupo redondo-total" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+        {[['livros', 'Livros'], ['filmes', 'Filmes'], ['musicas', 'Músicas']].map(([c, n]) => <button key={c} className={cat === c ? 'sel' : ''} onClick={() => setCat(c)}>{n}</button>)}
+      </div>
+      {adicionando && (
+        <div className="cartao g">
+          <BuscaObra categoria={cat} rotuloAcao={[[FEITO[cat], (o) => guardar(o, 'feito')], [QUERO[cat], (o) => guardar(o, 'quero')], ['♡ Favoritar', async (o) => { const r = await chamar('/estante/favorito', { method: 'POST', body: { ref: o.ref } }); avisar(r.ok ? 'Salvo nos favoritos!' : r.dados.erro || 'Erro.'); carregar(); }]]} />
+        </div>
+      )}
+      {!dados && <div className="esqueleto" style={{ height: 160 }} />}
+      {dados && dados.colecoes.map((col, ci) => {
+        const aberta = aberto[col.chave] !== false;
+        const total = Math.max(3, Math.ceil((col.itens.length + 1) / 3) * 3);
+        return (
+          <div key={col.chave} style={{ display: 'grid', gap: 10 }}>
+            <button className="sobre" onClick={() => setAberto({ ...aberto, [col.chave]: !aberta })} style={{ background: ci === 0 ? 'var(--lavanda)' : 'var(--menta)', borderRadius: 18, padding: '12px 16px', textAlign: 'left', fontWeight: 800, fontSize: '.85rem', width: '100%' }}>{titulosCol[col.chave] || col.nome} <small style={{ color: 'inherit', opacity: .7 }}>({col.itens.length})</small></button>
+            {aberta && <div className="grade3" style={{ gap: 10 }}>{col.itens.map((i, k) => tile(i, k + ci, col))}{Array.from({ length: total - col.itens.length }, (_, k) => vazio(k))}</div>}
+          </div>
+        );
+      })}
+      {dados && dados.favoritos.length > 0 && (
         <div>
-          <h3>Favoritos ({dados.favoritos.length})</h3>
+          <h3 style={{ marginBottom: 8 }}>Favoritos ({dados.favoritos.length})</h3>
           {dados.favoritos.map((i) => (
-            <p key={i.id}>♥ {i.titulo}{sufixoObra(i, cat)}{' '}
-              <button onClick={async () => { await chamar(`/estante/favorito/${i.id}`, { method: 'DELETE' }); carregar(); }}>Remover</button></p>
+            <div key={i.id} className="pastel c-amarelo linha-entre" style={{ borderRadius: 20, marginBottom: 8, padding: 14 }}>
+              <span><strong style={{ fontSize: '.85rem' }}>★ {i.titulo}</strong><small style={{ display: 'block', color: 'inherit', opacity: .75 }}>{(sufixoObra(i, cat) || '').replace(/^ — /, '')}</small></span>
+              <button className="sutil" style={{ color: '#303044' }} onClick={async () => { await chamar(`/estante/favorito/${i.id}`, { method: 'DELETE' }); carregar(); }}>Remover</button>
+            </div>
           ))}
         </div>
       )}
-      {dados && dados.colecoes.map((col) => (
-        <div key={col.chave}>
-          <h3 className="pastel c-lavanda" style={{ borderRadius: 18, padding: '10px 16px', fontSize: '1rem' }}>{col.nome} ({col.itens.length})</h3>
-          {col.itens.map((i) => (
-            <p key={i.id}>{i.titulo}{sufixoObra(i, cat)}{' '}
-              <button onClick={async () => { await chamar(`/estante/item/${i.id}`, { method: 'PUT', body: { colecao: col.chave === 'feito' ? 'quero' : 'feito' } }); carregar(); }}>Mover</button>{' '}
-              <button onClick={async () => { await chamar(`/estante/item/${i.id}`, { method: 'DELETE' }); carregar(); }}>Remover</button></p>
-          ))}
-        </div>
-      ))}
-    </section>
+    </>
   );
 }
 
@@ -2481,15 +2716,10 @@ function App() {
               {atual === 'ler' && <OQueLer voltar={voltarEu} />}
               {atual === 'avisos' && <TelaAvisos usuario={usuario} voltar={voltarEu} />}
               {atual === 'perfil' && <TelaPerfil usuario={usuario} aoMudar={carregar} sair={sair} voltar={voltarEu} admAberto={admAberto} setAdmAberto={setAdmAberto} />}
-              <div className="tela" hidden={atual !== 'clubes'}>
-                <TopBar />
-                <h1>Clubes</h1>
-                <ClubeAno />
+              <div hidden={atual !== 'clubes'}>
                 <Clubes />
               </div>
-              <div className="tela" hidden={atual !== 'descobrir'}>
-                <TopBar />
-                <div className="linha-entre"><h1>Descobrir</h1><button className="sobre" style={{ background: 'var(--lavanda)' }} onClick={() => ir('estante')}>Na sua estante</button></div>
+              <div hidden={atual !== 'descobrir'}>
                 <Descobrir />
               </div>
               {atual === 'estante' && <div className="tela"><Cab titulo="Na sua estante" voltar={() => ir('descobrir')} /><Estante /></div>}

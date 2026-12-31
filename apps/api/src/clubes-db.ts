@@ -14,9 +14,10 @@ export interface Clube {
   fim: string;
   status: 'ativo' | 'encerrado';
   criadoPor: number;
+  cor: string | null;
 }
 
-const COLUNAS = `id, nome, descricao, tipo, privacidade, lista, book_id, status, created_by,
+const COLUNAS = `id, nome, descricao, tipo, privacidade, lista, book_id, status, created_by, cor,
   DATE_FORMAT(inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(fim, '%Y-%m-%d') AS fim`;
 
 function paraClube(r: RowDataPacket): Clube {
@@ -32,6 +33,7 @@ function paraClube(r: RowDataPacket): Clube {
     fim: r.fim,
     status: r.status,
     criadoPor: Number(r.created_by),
+    cor: (r.cor as string | null) ?? null,
   };
 }
 
@@ -42,7 +44,7 @@ export async function carregarClube(id: number): Promise<Clube | null> {
 
 export async function clubesDaPessoa(userId: number): Promise<Array<Clube & { papel: string }>> {
   const [r] = await getPool().query<RowDataPacket[]>(
-    `SELECT c.id, c.nome, c.descricao, c.tipo, c.privacidade, c.lista, c.book_id, c.status, c.created_by,
+    `SELECT c.id, c.nome, c.descricao, c.tipo, c.privacidade, c.lista, c.book_id, c.status, c.created_by, c.cor,
             DATE_FORMAT(c.inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(c.fim, '%Y-%m-%d') AS fim, m.papel
        FROM club_members m JOIN clubs c ON c.id = m.club_id WHERE m.user_id = ? ORDER BY c.status, c.fim`,
     [userId],

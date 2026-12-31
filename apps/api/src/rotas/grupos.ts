@@ -48,6 +48,7 @@ const criarSchema = z
     dias: z.number().int().min(1).max(730).optional(), // livros
     livro: z.number().int().positive().optional(),
     lista: z.enum(['protestante', 'catolica']).optional(),
+    cor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   })
   .strict();
 
@@ -83,8 +84,8 @@ grupos.post('/', async (c) => {
   try {
     await conn.beginTransaction();
     const [ins] = await conn.query<ResultSetHeader>(
-      'INSERT INTO clubs (nome, descricao, tipo, privacidade, lista, book_id, inicio, fim, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [d.nome, d.descricao, d.tipo, d.privacidade, lista, livro, inicio, fim, u.id],
+      'INSERT INTO clubs (nome, descricao, tipo, privacidade, lista, book_id, inicio, fim, created_by, cor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [d.nome, d.descricao, d.tipo, d.privacidade, lista, livro, inicio, fim, u.id, d.cor ?? null],
     );
     await conn.query("INSERT INTO club_members (club_id, user_id, papel, joined_on) VALUES (?, ?, 'admin', ?)", [ins.insertId, u.id, hoje]);
     await conn.commit();
@@ -102,14 +103,23 @@ grupos.post('/', async (c) => {
 grupos.get('/meus', async (c) => {
   const u = c.get('usuario');
   const todos = await clubesDaPessoa(u.id);
-  return c.json({ ativos: todos.filter((x) => x.status === 'ativo'), encerrados: todos.filter((x) => x.status === 'encerrado') });
+  // Quantas pessoas e as iniciais das três primeiras, para o cartão do clube.
+  const ids = todos.map((x) => x.id);
+  const [ms] = ids.length
+    ? await getPool().query<RowDataPacket[]>('SELECT m.club_id, LEFT(us.display_name, 1) AS ini FROM club_members m JOIN users us ON us.id = m.user_id WHERE m.club_id IN (?) ORDER BY m.joined_at', [ids])
+    : [[] as RowDataPacket[]];
+  const comResumo = todos.map((x) => {
+    const mm = ms.filter((r) => Number(r.club_id) === x.id);
+    return { ...x, membros: mm.length, iniciais: mm.slice(0, 3).map((r) => String(r.ini).toUpperCase()) };
+  });
+  return c.json({ ativos: comResumo.filter((x) => x.status === 'ativo'), encerrados: comResumo.filter((x) => x.status === 'encerrado') });
 });
 
 /** Clubes públicos ativos dos quais a pessoa ainda não participa. Privados nunca aparecem aqui. */
 grupos.get('/descobrir', async (c) => {
   const u = c.get('usuario');
   const [r] = await getPool().query<RowDataPacket[]>(
-    `SELECT c.id, c.nome, c.descricao, c.tipo, DATE_FORMAT(c.inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(c.fim, '%Y-%m-%d') AS fim,
+    `SELECT c.id, c.nome, c.descricao, c.tipo, c.cor, DATE_FORMAT(c.inicio, '%Y-%m-%d') AS inicio, DATE_FORMAT(c.fim, '%Y-%m-%d') AS fim,
             (SELECT COUNT(*) FROM club_members m WHERE m.club_id = c.id) AS membros
        FROM clubs c
       WHERE c.status = 'ativo' AND c.privacidade = 'publico'
@@ -117,7 +127,7 @@ grupos.get('/descobrir', async (c) => {
       ORDER BY c.id DESC LIMIT 100`,
     [u.id],
   );
-  return c.json({ clubes: r.map((x) => ({ id: Number(x.id), nome: x.nome, descricao: x.descricao, tipo: x.tipo, inicio: x.inicio, fim: x.fim, membros: Number(x.membros) })) });
+  return c.json({ clubes: r.map((x) => ({ id: Number(x.id), nome: x.nome, descricao: x.descricao, tipo: x.tipo, cor: (x.cor as string | null) ?? null, inicio: x.inicio, fim: x.fim, membros: Number(x.membros) })) });
 });
 
 // ---------- Entrar por código ----------

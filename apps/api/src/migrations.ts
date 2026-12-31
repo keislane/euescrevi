@@ -626,4 +626,11 @@ export const MIGRACOES: Migracao[] = [
        ) ${TABELA}`,
     ],
   },
+  {
+    id: '018_cor_do_clube',
+    statements: [
+      // Cor do cartão do clube (paleta do design); opcional.
+      `ALTER TABLE clubs ADD COLUMN cor VARCHAR(7) NULL`,
+    ],
+  },
 ];
