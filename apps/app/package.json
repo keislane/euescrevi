@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^6.0.3",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

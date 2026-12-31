@@ -26,7 +26,7 @@ async function chamar(caminho, opcoes = {}) {
 const estilo = {
   pagina: {},
   campo: {},
-  botao: { background: '#1d1d1f', color: '#fff', borderColor: '#1d1d1f' },
+  botao: { background: 'var(--lima)', color: '#303044' },
   erro: { color: '#b3261e' },
 };
 
@@ -334,24 +334,34 @@ function hojeBr() {
   return `${d}/${m}/${a}`;
 }
 
-function Leitura({ usuario }) {
+const CORES_DIA = ['#75d6b0', '#b99af7', '#75d9d2', '#ffe49a', '#d9e85b', '#ff9b91', '#f4c9d8'];
+const SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const isoDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hojeIso = () => dataParaIso(hojeBr());
+
+function Leitura({ usuario, irMissoes }) {
   const [livros, setLivros] = React.useState([]);
   const [resumo, setResumo] = React.useState(null);
   const [livro, setLivro] = React.useState('');
-  const [caps, setCaps] = React.useState('');
+  const [sel, setSel] = React.useState([]);
   const [data, setData] = React.useState(hojeBr());
   const [msg, setMsg] = React.useState('');
   const [recentes, setRecentes] = React.useState([]);
   const [manuais, setManuais] = React.useState([]);
+  const [dias, setDias] = React.useState([]);
+  const [mes, setMes] = React.useState(false);
+  const [form, setForm] = React.useState(false);
+  const [lista, setLista] = React.useState(null);
 
   const carregar = React.useCallback(async () => {
     const hoje = new Date();
-    const mesAtual = hoje.toISOString().slice(0, 7);
-    const anterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 15).toISOString().slice(0, 7);
+    const mesAtual = isoDe(hoje).slice(0, 7);
+    const anterior = isoDe(new Date(hoje.getFullYear(), hoje.getMonth() - 1, 15)).slice(0, 7);
     const [a, b, m1, m2] = await Promise.all([chamar('/leituras/resumo'), chamar('/leituras'), chamar(`/leituras/dias?mes=${mesAtual}`), chamar(`/leituras/dias?mes=${anterior}`)]);
     if (a.ok) setResumo(a.dados);
     if (b.ok) setRecentes(b.dados.leituras);
     setManuais([...(m2.ok ? m2.dados.manuais : []), ...(m1.ok ? m1.dados.manuais : [])]);
+    setDias([...(m2.ok ? m2.dados.dias : []), ...(m1.ok ? m1.dados.dias : [])]);
   }, []);
 
   React.useEffect(() => {
@@ -366,28 +376,25 @@ function Leitura({ usuario }) {
 
   async function registrar(comCapitulos) {
     setMsg('');
-    const iso = dataParaIso(data);
+    const iso = comCapitulos ? dataParaIso(data) : hojeIso();
     if (!iso) return setMsg('Use a data no formato DD/MM/AAAA.');
     const body = { data: iso };
     if (comCapitulos) {
-      const lista = lerCapitulos(caps);
-      if (!lista) return setMsg('Capítulos inválidos. Exemplo: 1-3, 5');
+      if (sel.length === 0) return setMsg('Toque nos capítulos que você leu.');
       body.livro = Number(livro);
-      body.capitulos = lista;
+      body.capitulos = sel;
     }
     const r = await chamar('/leituras', { method: 'POST', body });
     if (!r.ok) return setMsg(r.dados.erro || 'Não foi possível registrar.');
-    setMsg(comCapitulos ? `Registrado (${r.dados.registrados} novo(s) neste dia).` : 'Dia marcado.');
-    setCaps('');
+    setMsg(comCapitulos ? `Registrado (${r.dados.registrados} novo(s) neste dia).` : 'Dia marcado. Que bom!');
+    if (comCapitulos) { setSel([]); setForm(false); }
     carregar();
     window.dispatchEvent(new Event('leitura-registrada'));
   }
-
   async function apagar(id) {
     await chamar('/leituras/' + id, { method: 'DELETE' });
     carregar();
   }
-
   async function desmarcarDia(iso) {
     if (!window.confirm(`Desmarcar o dia ${iso.split('-').reverse().join('/')}? Capítulos registrados nesse dia continuam valendo.`)) return;
     await chamar(`/leituras/dia/${iso}`, { method: 'DELETE' });
@@ -395,50 +402,106 @@ function Leitura({ usuario }) {
   }
 
   const nomeDe = (id) => livros.find((l) => l.id === id)?.nome ?? id;
+  const livroAtual = livros.find((l) => String(l.id) === livro);
+  const lidoSet = new Set(dias);
+  const hoje = new Date();
+  const diaSemana = (hoje.getDay() + 6) % 7;
+  const inicioSemana = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - diaSemana);
+  const semana = Array.from({ length: 7 }, (_, i) => new Date(inicioSemana.getFullYear(), inicioSemana.getMonth(), inicioSemana.getDate() + i));
+  const celebrados = semana.filter((d) => lidoSet.has(isoDe(d))).length;
+  const primeiroMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const vaziosMes = (primeiroMes.getDay() + 6) % 7;
+  const diasNoMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+  const bolha = (d, i) => {
+    const iso = isoDe(d);
+    const lido = lidoSet.has(iso);
+    return (
+      <div key={iso}>
+        <div className={`dia-bolha ${lido ? 'lido' : ''} ${iso === hojeIso() ? 'hoje' : ''}`} style={lido ? { background: CORES_DIA[i % CORES_DIA.length] } : undefined}>{lido ? '✓' : ''}</div>
+      </div>
+    );
+  };
   return (
     <section>
-      <h2>Leitura</h2>
+      <div className="grade2 acoes-leitura">
+        <button className="c-menta" style={{ background: 'var(--menta)' }} onClick={() => registrar(false)}>Eu li ✓<small>1 clique · frequência</small></button>
+        <button style={{ background: 'var(--lima)' }} onClick={() => setForm(!form)}>+ Capítulos<small>livro + vários cap.</small></button>
+      </div>
+      {msg && <p style={{ marginTop: 10 }}>{msg}</p>}
+
+      {form && (
+        <div className="cartao">
+          <Campo rotulo="Data da leitura" value={data} onChange={(e) => setData(mascararData(e.target.value))} inputMode="numeric" />
+          <label>
+            Livro
+            <select value={livro} onChange={(e) => { setLivro(e.target.value); setSel([]); }}>
+              {livros.map((l) => <option key={l.id} value={l.id}>{l.nome} ({l.capitulos})</option>)}
+            </select>
+          </label>
+          <small>Toque nos capítulos que você leu</small>
+          <div className="caps">
+            {Array.from({ length: livroAtual?.capitulos ?? 0 }, (_, i) => i + 1).map((n) => (
+              <button key={n} className={sel.includes(n) ? 'on' : ''} onClick={() => setSel(sel.includes(n) ? sel.filter((x) => x !== n) : [...sel, n].sort((a, b) => a - b))}>{n}</button>
+            ))}
+          </div>
+          <button className="primario" onClick={() => registrar(true)}>Salvar leitura{sel.length ? ` (${sel.length})` : ''}</button>
+        </div>
+      )}
+
+      <div className="cartao">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <strong>Sua semana</strong>
+            <br /><small>{celebrados} {celebrados === 1 ? 'dia celebrado' : 'dias celebrados'}</small>
+          </div>
+          <button onClick={() => setMes(!mes)}>{mes ? '▲ Semana' : '▼ Mês'}</button>
+        </div>
+        {!mes ? (
+          <div className="semana">
+            {semana.map((d, i) => <div key={i}>{bolha(d, i)}{SEMANA[i]}</div>)}
+          </div>
+        ) : (
+          <div className="mes">
+            {SEMANA.map((x) => <div key={x} className="cab">{x}</div>)}
+            {Array.from({ length: vaziosMes }, (_, i) => <div key={`v${i}`} />)}
+            {Array.from({ length: diasNoMes }, (_, i) => bolha(new Date(hoje.getFullYear(), hoje.getMonth(), i + 1), i))}
+          </div>
+        )}
+      </div>
+
       {resumo && (
-        <p>
-          Dias lidos: <b>{resumo.diasLidos}</b> · Capítulos: <b>{resumo.capitulosLidos}</b> · Bíblia: <b>{resumo.percentualBiblia}%</b>
-          <br />
-          Livros concluídos em {resumo.temporadaAtual.ano}: <b>{resumo.temporadaAtual.concluidos.length}</b>
-          {resumo.temporadaAtual.concluidos.length > 0 && (
-            <> ({resumo.temporadaAtual.concluidos.map((c) => `${nomeDe(c.livro)} em ${c.em.split('-').reverse().join('/')}`).join('; ')})</>
-          )}
-        </p>
+        <>
+          <div className="grade2">
+            <div className="pastel c-verde"><div className="numero-grande">{resumo.diasLidos}</div><small>dias lidos</small></div>
+            <div className="pastel c-lavanda"><div className="numero-grande">{resumo.capitulosLidos}</div><small>capítulos</small></div>
+          </div>
+          <details>
+            <summary>Minha leitura · Bíblia {resumo.percentualBiblia}%</summary>
+            <p>
+              Livros concluídos em {resumo.temporadaAtual.ano}: <b>{resumo.temporadaAtual.concluidos.length}</b>
+              {resumo.temporadaAtual.concluidos.length > 0 && (
+                <> ({resumo.temporadaAtual.concluidos.map((c) => `${nomeDe(c.livro)} em ${c.em.split('-').reverse().join('/')}`).join('; ')})</>
+              )}
+            </p>
+            {manuais.length > 0 && (
+              <p>
+                Dias marcados com "Eu li":{' '}
+                {manuais.map((d) => (
+                  <span key={d} style={{ marginRight: 8 }}>{d.split('-').reverse().join('/')} <button onClick={() => desmarcarDia(d)}>desmarcar</button></span>
+                ))}
+              </p>
+            )}
+            {recentes.length > 0 && (
+              <ul>
+                {recentes.slice(0, 15).map((l) => (
+                  <li key={l.id}>{l.data.split('-').reverse().join('/')} · {l.nome} {l.capitulo} <button onClick={() => apagar(l.id)}>apagar</button></li>
+                ))}
+              </ul>
+            )}
+          </details>
+        </>
       )}
-      <Campo rotulo="Data da leitura" value={data} onChange={(e) => setData(mascararData(e.target.value))} inputMode="numeric" />
-      <label>
-        Livro
-        <select style={estilo.campo} value={livro} onChange={(e) => setLivro(e.target.value)}>
-          {livros.map((l) => (
-            <option key={l.id} value={l.id}>{l.nome} ({l.capitulos})</option>
-          ))}
-        </select>
-      </label>
-      <Campo rotulo="Capítulos (ex.: 1-3, 5)" value={caps} onChange={(e) => setCaps(e.target.value)} />
-      <button style={estilo.botao} onClick={() => registrar(true)}>Registrar capítulos</button>{' '}
-      <button onClick={() => registrar(false)}>Eu li (sem capítulos)</button>
-      {msg && <p>{msg}</p>}
-      {manuais.length > 0 && (
-        <p>
-          Dias marcados com "Eu li" (últimos 2 meses):{' '}
-          {manuais.map((d) => (
-            <span key={d} style={{ marginRight: 8 }}>{d.split('-').reverse().join('/')} <button onClick={() => desmarcarDia(d)}>desmarcar</button></span>
-          ))}
-        </p>
-      )}
-      {recentes.length > 0 && (
-        <ul>
-          {recentes.slice(0, 15).map((l) => (
-            <li key={l.id}>
-              {l.data.split('-').reverse().join('/')} · {l.nome} {l.capitulo}{' '}
-              <button onClick={() => apagar(l.id)}>apagar</button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <button className="pastel c-turquesa" style={{ cursor: 'pointer' }} onClick={irMissoes}><h3>Missões</h3><small>Uma pequena missão por vez, com leveza</small></button>
     </section>
   );
 }
@@ -470,7 +533,8 @@ function Rankings() {
   const br = (iso) => iso.split('-').reverse().join('/');
   return (
     <section>
-      <h2>Rankings</h2>
+      <details className="pastel c-rosa" style={{ border: 0 }}>
+      <summary>Rankings globais {dados ? `· Você: ${dados.minhaPosicao?.posicao ?? '–'}º` : ''}</summary>
       {opt && (
         <p>
           <label><input type="checkbox" checked={opt.frequencia} onChange={(e) => mudar('frequencia', e.target.checked)} /> Participar do ranking de Frequência</label>
@@ -509,6 +573,7 @@ function Rankings() {
           )}
         </div>
       )}
+      </details>
     </section>
   );
 }
@@ -542,7 +607,7 @@ function Sino() {
   if (!dados) return null;
   return (
     <div className="sino">
-      <button onClick={abrir} aria-label={dados.naoLidas > 0 ? `Notificações (${dados.naoLidas} novas)` : 'Notificações'} aria-expanded={aberto}>
+      <button className="redondo" onClick={abrir} aria-label={dados.naoLidas > 0 ? `Notificações (${dados.naoLidas} novas)` : 'Notificações'} aria-expanded={aberto}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>
         {dados.naoLidas > 0 && <span className="bolinha">{dados.naoLidas}</span>}
       </button>
@@ -809,6 +874,21 @@ function DetalheClube({ id, voltar }) {
   );
 }
 
+const COR_CLUBE = ['c-azul', 'c-rosa', 'c-verde', 'c-lavanda', 'c-amarelo', 'c-menta'];
+function CartaoClube({ c, i, abrir, extra }) {
+  const dias = c.inicio && c.fim ? Math.round((new Date(c.fim) - new Date(c.inicio)) / 86400000) + 1 : null;
+  return (
+    <button className={`pastel ${COR_CLUBE[i % COR_CLUBE.length]}`} style={{ cursor: 'pointer', fontSize: 'inherit' }} onClick={abrir}>
+      <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span className="pilula">{c.tipo === 'frequencia' ? 'Frequência' : 'Livros'}{dias ? ` · ${dias}d` : ''}</span>
+        <span aria-label={c.privacidade === 'privado' ? 'Privado' : 'Público'} style={{ opacity: .7 }}>{c.privacidade === 'privado' ? '🔒' : '🌐'}</span>
+      </span>
+      <h3 style={{ fontSize: '1.4rem' }}>{c.nome}</h3>
+      <small>{extra || (c.papel === 'admin' ? 'Você administra' : 'Participando')}</small>
+    </button>
+  );
+}
+
 function Clubes() {
   const [meus, setMeus] = React.useState({ ativos: [], encerrados: [] });
   const [descobrir, setDescobrir] = React.useState([]);
@@ -850,13 +930,11 @@ function Clubes() {
   }
   return (
     <section id="secao-clubes">
-      <h2>Seus clubes</h2>
       {convites.map((i) => (
         <p key={i.id}>Convite para "{i.nome}" <button onClick={() => responder(i.id, true)}>Aceitar</button> <button onClick={() => responder(i.id, false)}>Recusar</button></p>
       ))}
-      <h4>Meus clubes</h4>
       {meus.ativos.length === 0 && <p>Você ainda não participa de nenhum clube.</p>}
-      <ul>{meus.ativos.map((c) => <li key={c.id}><button onClick={() => setAberto(c.id)}>{c.nome}</button> ({c.tipo === 'frequencia' ? 'frequência' : 'livro'})</li>)}</ul>
+      {meus.ativos.map((c, i) => <CartaoClube key={c.id} c={c} i={i} abrir={() => setAberto(c.id)} />)}
       {meus.encerrados.length > 0 && (
         <>
           <h4>Histórico</h4>
@@ -868,8 +946,8 @@ function Clubes() {
       <button onClick={entrar}>Entrar</button> {msg && <span style={estilo.erro}>{msg}</span>}
       <h4>Clubes públicos</h4>
       {descobrir.length === 0 && <p>Nenhum clube público no momento.</p>}
-      <ul>{descobrir.map((c) => <li key={c.id}><button onClick={() => setAberto(c.id)}>{c.nome}</button> ({c.membros} participante(s))</li>)}</ul>
-      {criando ? <CriarClube usuario={usuario} aoCriar={(id) => { setCriando(false); setAberto(id); }} /> : <button onClick={() => setCriando(true)}>Criar clube</button>}
+      {descobrir.map((c, i) => <CartaoClube key={c.id} c={{ ...c, privacidade: 'publico' }} i={i + 1} abrir={() => setAberto(c.id)} extra={`${c.membros} participante${c.membros === 1 ? '' : 's'}`} />)}
+      {criando ? <CriarClube usuario={usuario} aoCriar={(id) => { setCriando(false); setAberto(id); }} /> : <button className="primario" style={{ width: '100%' }} onClick={() => setCriando(true)}>+ Criar clube</button>}
     </section>
   );
 }
@@ -985,7 +1063,7 @@ function Avisos({ usuario }) {
 }
 
 function Missoes() {
-  const [aberto, setAberto] = React.useState(false);
+  const [aberto, setAberto] = React.useState(true);
   const [atual, setAtual] = React.useState(null);
   const [proposta, setProposta] = React.useState(null);
   const [msg, setMsg] = React.useState('');
@@ -1027,25 +1105,38 @@ function Missoes() {
     <section>
       <h2>Missões</h2>
       {atual && (
-        <div>
-          <p><em>Em andamento:</em> {atual.texto}</p>
-          <button onClick={concluir}>Concluí</button> <button onClick={desistir}>Desistir</button>
+        <div className="pastel c-turquesa">
+          <span className="pilula">Em andamento</span>
+          <h3 style={{ fontSize: '1.2rem' }}>{atual.texto}</h3>
+          <button className="primario" onClick={concluir}>Concluir</button> <button onClick={desistir}>Desistir</button>
         </div>
       )}
-      {!atual && !proposta && <button onClick={() => sortear(null)}>Sortear uma missão</button>}
+      {!atual && !proposta && <div className="pastel c-lavanda"><h3>Que tal uma pequena missão?</h3><p>Uma de cada vez, sem pressa.</p><button className="primario" onClick={() => sortear(null)}>Sortear uma missão</button></div>}
       {!atual && proposta && (
-        <div>
-          <p>{proposta.texto}</p>
-          <button onClick={aceitar}>Aceitar</button> <button onClick={() => sortear(proposta.id)}>Sortear outra</button> <button onClick={() => { setProposta(null); }}>Ignorar</button>
+        <div className="pastel c-lavanda">
+          <h3 style={{ fontSize: '1.2rem' }}>{proposta.texto}</h3>
+          <button className="primario" onClick={aceitar}>Aceitar</button> <button onClick={() => sortear(proposta.id)}>Sortear outra</button> <button onClick={() => { setProposta(null); }}>Ignorar</button>
         </div>
       )}
       {msg && <p>{msg}</p>}
-      {badge && <p style={{ fontWeight: 'bold' }}>🎖️ Nova badge: {badge.rotuloCategoria}, marco {badge.marco} (apresentação especial virá com o design)</p>}
+      {badge && (
+        <div className="cartao" style={{ textAlign: 'center' }}>
+          <div className="badge nova"><img src={`/badges/${badge.categoria}-${badge.marco}.webp`} alt="" style={{ maxWidth: 150 }} /></div>
+          <strong>Nova conquista: {badge.rotuloCategoria}, marco {badge.marco}!</strong>
+        </div>
+      )}
       {con && (
-        <details>
-          <summary>Minhas conquistas ({con.total} de {con.possiveis})</summary>
-          <ul>{con.badges.map((b) => <li key={b.categoria + b.marco} style={{ opacity: b.conquistada ? 1 : 0.4 }}>{b.rotuloCategoria} · marco {b.marco} {b.conquistada ? '✔' : ''}</li>)}</ul>
-        </details>
+        <>
+          <h3>Minhas conquistas ({con.total} de {con.possiveis})</h3>
+          <div className="badges">
+            {con.badges.map((b) => (
+              <div key={b.categoria + b.marco} className={`badge ${b.conquistada ? '' : 'trancada'}`}>
+                <img src={`/badges/${b.categoria}-${b.marco}.webp`} alt="" loading="lazy" />
+                {b.rotuloCategoria}
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </section>
   );
@@ -1059,13 +1150,19 @@ function OQueLer() {
     const r = await chamar('/ferramentas/o-que-ler', { method: 'POST' });
     if (r.ok) { setRef(r.dados.referencia); setFlut(r.dados.flutuantes); setMsg(''); } else setMsg(r.dados.erro || 'Erro.');
   }
+  const CORES = ['#8e82c9', '#7f9e8d', '#90a2d4', '#a99ce0'];
   return (
     <section>
       <h2>O que vou ler hoje?</h2>
-      <p style={{ color: '#999', fontSize: 14, lineHeight: 1.8 }}>{flut.join('  ·  ')}</p>
-      {ref && <p style={{ fontSize: 28, fontFamily: 'Georgia, serif' }}>{ref}</p>}
-      <button onClick={sortear}>Sortear</button>
-      {msg && <p>{msg}</p>}
+      <div className="cartao">
+        <div className="flutuantes">
+          {flut.length === 0 && <small>Toque em Sortear e deixe a Palavra te surpreender.</small>}
+          {flut.map((f, i) => <span key={f + i} style={{ background: CORES[i % 4], animationDelay: `${i * 0.25}s` }}>{f}</span>)}
+        </div>
+        {ref && <p className="sorteado">{ref}</p>}
+        <button className="primario" style={{ width: '100%' }} onClick={sortear}>Sortear</button>
+        {msg && <p>{msg}</p>}
+      </div>
     </section>
   );
 }
@@ -1179,7 +1276,7 @@ function BuscaObra({ categoria, rotuloAcao, aoEscolher, aoPedir }) {
 }
 
 function Descobrir() {
-  const [aberto, setAberto] = React.useState(false);
+  const [aberto, setAberto] = React.useState(true);
   const topoRef = React.useRef(null);
   useAbrirPorLink('/descobrir', () => setAberto(true), topoRef);
   const [cat, setCat] = React.useState('livros');
@@ -1234,8 +1331,11 @@ function Descobrir() {
 
   return (
     <section ref={topoRef}>
-      <h2>Descobrir</h2>
-      <p>{Object.entries(ROTULO_CAT).map(([c, n]) => <button key={c} disabled={c === cat} onClick={() => setCat(c)}>{n}</button>)}</p>
+      <div className="pastas">
+        {[['livros', 'c-lavanda', 'Confira as recomendações de livros'], ['musicas', 'c-menta', 'Não paro de escutar…'], ['filmes', 'c-amarelo', 'Filmes e séries que ficam com a gente']].map(([c, cor, sub]) => (
+          <button key={c} className={`${cor} ${c === cat ? 'sel' : ''}`} onClick={() => setCat(c)}>{ROTULO_CAT[c]}<small>{sub}</small></button>
+        ))}
+      </div>
       <h3>Recomendar</h3>
       <BuscaObra categoria={cat} rotuloAcao={[['Recomendar', recomendar]]} aoPedir={pedir} />
       {msg && <p>{msg}</p>}
@@ -1274,7 +1374,7 @@ function Descobrir() {
 }
 
 function Estante() {
-  const [aberto, setAberto] = React.useState(false);
+  const [aberto, setAberto] = React.useState(true);
   const [cat, setCat] = React.useState('livros');
   const [dados, setDados] = React.useState(null);
   const [msg, setMsg] = React.useState('');
@@ -1451,7 +1551,7 @@ function ConviteNotificacoes() {
 }
 
 function Timer() {
-  const [aberto, setAberto] = React.useState(false);
+  const [aberto, setAberto] = React.useState(true);
   const [fim, setFim] = React.useState(null);
   const [resta, setResta] = React.useState(0);
   const [custom, setCustom] = React.useState('');
@@ -1467,7 +1567,6 @@ function Timer() {
     }, 250);
     return () => clearInterval(t);
   }, [fim]);
-  if (!aberto) return <p><button onClick={() => setAberto(true)}>Timer</button></p>;
   function iniciar(min) {
     const m = Number(min);
     if (!m || m < 1 || m > 180) return;
@@ -1476,16 +1575,28 @@ function Timer() {
   }
   const mm = String(Math.floor(resta / 60)).padStart(2, '0');
   const ss = String(resta % 60).padStart(2, '0');
+  const total = React.useRef(0);
+  if (fim && resta > total.current) total.current = resta;
+  const frac = fim && total.current ? resta / total.current : 0;
+  const R = 96;
   return (
     <section>
       <h2>Timer</h2>
-      <p style={{ fontSize: 48, fontFamily: 'Georgia, serif', margin: '8px 0' }}>{mm}:{ss}</p>
-      {fim ? <button onClick={() => { setFim(null); setResta(0); }}>Parar</button> : (
-        <>
-          {[5, 10, 15, 20].map((m) => <button key={m} onClick={() => iniciar(m)}>{m} min</button>)}{' '}
-          <input type="number" min="1" max="180" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="min" style={{ width: 70 }} /> <button onClick={() => iniciar(custom)}>Iniciar</button>
-        </>
-      )}
+      <div className="cartao" style={{ background: '#8fa8e8', color: '#303044', textAlign: 'center', border: 0 }}>
+        <div className="timer-anel">
+          <svg width="220" height="220" viewBox="0 0 220 220">
+            <circle cx="110" cy="110" r={R} fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="10" />
+            <circle cx="110" cy="110" r={R} fill="none" stroke="#fff" strokeWidth="10" strokeLinecap="round" strokeDasharray={2 * Math.PI * R} strokeDashoffset={2 * Math.PI * R * (1 - frac)} style={{ transition: 'stroke-dashoffset .3s linear' }} />
+          </svg>
+          <div className="tempo">{mm}:{ss}</div>
+        </div>
+        {fim ? <button className="primario" onClick={() => { setFim(null); setResta(0); total.current = 0; }}>Parar</button> : (
+          <>
+            <p>{[5, 10, 15, 20].map((m) => <button key={m} onClick={() => iniciar(m)} style={{ background: 'rgba(255,255,255,.6)', marginRight: 6 }}>{m} min</button>)}</p>
+            <input type="number" min="1" max="180" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Outro tempo (min)" style={{ width: 170, textAlign: 'center' }} /> <button className="primario" onClick={() => iniciar(custom)}>Iniciar</button>
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -1861,21 +1972,79 @@ function Convites() {
   );
 }
 
-const ABAS_MEMBRO = [['eu', 'Eu'], ['mais', '+'], ['clubes', 'Clubes'], ['descobrir', 'Descobrir']];
-const ABAS_VISITANTE = [['descobrir', 'Descobrir'], ['eu', 'Eu']];
+const ABAS_MEMBRO = [['eu', 'Eu'], ['clubes', 'Clubes'], ['descobrir', 'Descobrir']];
+const ABAS_VISITANTE = [['descobrir', 'Descobrir'], ['eu', 'Entrar']];
 const abaDoLink = (l) => (l.startsWith('/clubes') ? 'clubes' : l.startsWith('/descobrir') || l.startsWith('/estante') ? 'descobrir' : l.startsWith('/missoes') || l.startsWith('/ferramentas') ? 'mais' : 'eu');
 
-function Menus({ abas, aba, ir, qual }) {
-  const itens = [['blog', 'Blog'], ...abas];
-  const baixo = qual === 'baixo';
+const Icone = ({ nome }) => {
+  const p = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+  if (nome === 'blog') return <svg {...p}><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z" /><path d="M5 17a3 3 0 0 1 3-3h11" /></svg>;
+  if (nome === 'eu') return <svg {...p}><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /></svg>;
+  if (nome === 'clubes') return <svg {...p}><circle cx="9" cy="8.5" r="3" /><path d="M3 19c.6-3 3-4.6 6-4.6s5.4 1.6 6 4.6" /><path d="M16 5.8a3 3 0 0 1 0 5.4M18 14.6c1.8.6 2.7 2.100 3 4.400" /></svg>;
+  if (nome === 'descobrir') return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="M15.500 8.500l-2 5-5 2 2-5z" /></svg>;
+  if (nome === 'timer') return <svg {...p}><circle cx="12" cy="13" r="7.500" /><path d="M12 9v4l2.500 1.500M9.500 3h5" /></svg>;
+  if (nome === 'missoes') return <svg {...p}><path d="M12 3l2.600 5.400 5.900.8-4.300 4.100 1 5.800L12 16.300 6.800 19.100l1-5.800L3.500 9.200l5.900-.8z" /></svg>;
+  if (nome === 'ler') return <svg {...p}><path d="M3 5.500c3-1.500 6-1.500 9 .5 3-2 6-2 9-.5V19c-3-1.500-6-1.500-9 .5-3-2-6-2-9-.5z" /><path d="M12 6v13.500" /></svg>;
+  if (nome === 'lua') return <svg {...p}><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z" /></svg>;
+  if (nome === 'sol') return <svg {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400" /></svg>;
+  return null;
+};
+
+const FERRAMENTAS = [['timer', 'Timer'], ['missoes', 'Missões'], ['ler', 'O que ler?']];
+
+function Menus({ abas, aba, ir, qual, logado, abrirFerramenta }) {
+  const [arco, setArco] = React.useState(false);
+  if (qual === 'alto') {
+    return (
+      <nav className="menu-alto" aria-label="Menu">
+        <a href="https://euescrevi.com/">Blog</a>
+        {abas.map(([id, nome]) => (
+          <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => ir(id)} aria-current={aba === id ? 'page' : undefined}>{nome}</button>
+        ))}
+        {logado && <button className={aba === 'mais' ? 'ativo' : ''} onClick={() => ir('mais')}>Ferramentas</button>}
+      </nav>
+    );
+  }
+  const item = (id, nome) => (
+    <button key={id} className={`item ${aba === id ? 'ativo' : ''}`} onClick={() => ir(id)} aria-current={aba === id ? 'page' : undefined} aria-label={nome}>
+      <Icone nome={id} /><span>{nome}</span>
+    </button>
+  );
   return (
-    <nav className={baixo ? 'menu-baixo' : 'menu-alto'} aria-label="Menu">
-      {itens.map(([id, nome]) => (id === 'blog'
-        ? <a key={id} href="https://euescrevi.com/">{nome}</a>
-        : (
-          <button key={id} className={`${aba === id ? 'ativo' : ''} ${baixo && id === 'mais' ? 'mais' : ''}`} onClick={() => ir(id)} aria-current={aba === id ? 'page' : undefined} aria-label={id === 'mais' ? 'Mais ferramentas' : undefined}>{nome}</button>
-        )))}
-    </nav>
+    <>
+      {arco && (
+        <>
+          <div className="arco-fundo" onClick={() => setArco(false)} />
+          <div className="arco" role="menu">
+            {FERRAMENTAS.map(([id, nome]) => (
+              <button key={id} role="menuitem" onClick={() => { setArco(false); abrirFerramenta(id); }}>
+                <Icone nome={id === 'ler' ? 'ler' : id} />{nome}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <nav className="menu-baixo" aria-label="Menu">
+        <a className="item" href="https://euescrevi.com/" aria-label="Blog"><Icone nome="blog" /></a>
+        {logado ? (
+          <>
+            {item('eu', 'Eu')}
+            <div className="fab-vao">
+              <button className={`fab ${arco ? 'aberto' : ''}`} onClick={() => setArco(!arco)} aria-label="Ferramentas" aria-expanded={arco}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.600" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+              </button>
+            </div>
+            {item('clubes', 'Clubes')}
+            {item('descobrir', 'Descobrir')}
+          </>
+        ) : (
+          <>
+            {item('descobrir', 'Descobrir')}
+            {item('eu', 'Entrar')}
+          </>
+        )}
+      </nav>
+    </>
   );
 }
 
@@ -1884,6 +2053,14 @@ function App() {
   const [esqueci, setEsqueci] = React.useState(false);
   const [aba, setAbaEstado] = React.useState(() => location.hash.slice(1) || 'eu');
   const [admAberto, setAdmAberto] = React.useState(false);
+  const [ferramenta, setFerramenta] = React.useState('timer');
+  const [tema, setTema] = React.useState(() => { try { return localStorage.getItem('tema') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro'); } catch { return 'claro'; } });
+  React.useEffect(() => {
+    document.documentElement.dataset.tema = tema;
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', tema === 'escuro' ? '#252638' : '#ffffff');
+    try { localStorage.setItem('tema', tema); } catch { /* sem armazenamento */ }
+  }, [tema]);
+  const abrirFerramenta = React.useCallback((id) => { setFerramenta(id); setAbaEstado('mais'); history.replaceState(null, '', '#mais'); window.scrollTo({ top: 0 }); }, []);
   const [modo, setModo] = React.useState(new URLSearchParams(location.search).get('convite') ? 'cadastro' : 'entrar');
   const carregar = React.useCallback(async () => {
     const r = await chamar('/eu');
@@ -1913,14 +2090,14 @@ function App() {
     return (
       <div className="miolo">
         <div className="entrada">
-          <div className="logo">Eu escrevi</div>
+          <div className="logo">Eu escrevi<i>.</i></div>
           <Redefinir />
         </div>
       </div>
     );
   }
   const abas = usuario ? ABAS_MEMBRO : ABAS_VISITANTE;
-  const abaAtual = abas.some(([id]) => id === aba) ? aba : 'eu';
+  const abaAtual = abas.some(([id]) => id === aba) || (usuario && (aba === 'mais' || aba === 'perfil')) ? aba : 'eu';
   const rodape = (
     <p className="rodape">
       O Eu escrevi está em fase inicial: se encontrar algo estranho, nos avise.{' '}
@@ -1931,9 +2108,11 @@ function App() {
     <UsuarioCtx.Provider value={usuario || null}>
       <header className="topo">
         <div className="topo-miolo">
-          <a className="marca" href="/">Eu escrevi</a>
+          <a className="marca" href="/">Eu escrevi<i>.</i></a>
+          <Menus abas={abas} aba={abaAtual} ir={ir} qual="alto" logado={!!usuario} />
+          <button className="redondo" onClick={() => setTema(tema === 'escuro' ? 'claro' : 'escuro')} aria-label={tema === 'escuro' ? 'Usar tema claro' : 'Usar tema escuro'}><Icone nome={tema === 'escuro' ? 'sol' : 'lua'} /></button>
           {usuario && <Sino />}
-          <Menus abas={abas} aba={abaAtual} ir={ir} qual="alto" />
+          {usuario && <button className="redondo avatar" onClick={() => ir('perfil')} aria-label="Meu perfil">{(usuario.nome || '?').trim()[0]?.toUpperCase()}</button>}
         </div>
       </header>
       <main className="miolo">
@@ -1944,7 +2123,7 @@ function App() {
           <>
             <div hidden={abaAtual !== 'eu'}>
               <div className="entrada">
-                <div className="logo">Eu escrevi</div>
+                <div className="logo">Eu escrevi<i>.</i></div>
                 <p className="frase">Leia sua Bíblia. Registre aqui. Caminhe com amigos.</p>
                 <div className="alternar">
                   <button onClick={() => { setModo('entrar'); setEsqueci(false); }} disabled={modo === 'entrar' && !esqueci}>Entrar</button>
@@ -1970,10 +2149,21 @@ function App() {
         {usuario && (
           <>
             <div hidden={abaAtual !== 'eu'}>
-              <h1 className="saudacao">Olá, {usuario.nome}</h1>
-              <p className="sub">@{usuario.username}{usuario.papel === 'admin' ? ' · administração' : ''}</p>
-              <Leitura usuario={usuario} key={usuario.lista} />
+              <h1 className="saudacao">Oi, {usuario.nome.split(' ')[0]}!</h1>
+              <p className="sub">Um dia de cada vez, com Jesus. Não é competição.</p>
+              <Leitura usuario={usuario} key={usuario.lista} irMissoes={() => abrirFerramenta('missoes')} />
               <Rankings />
+            </div>
+            <div hidden={abaAtual !== 'perfil'}>
+              <h1 className="saudacao">{usuario.nome}</h1>
+              <p className="sub">@{usuario.username}{usuario.papel === 'admin' ? ' · administração' : ''}</p>
+              <section>
+                <div className="cartao">
+                  <h3 style={{ marginTop: 0 }}>Aparência</h3>
+                  <button onClick={() => setTema('claro')} disabled={tema === 'claro'}>Claro</button>{' '}
+                  <button onClick={() => setTema('escuro')} disabled={tema === 'escuro'}>Escuro</button>
+                </div>
+              </section>
               <Avisos usuario={usuario} />
               <Perfil usuario={usuario} aoSalvar={carregar} />
               <Convites />
@@ -1991,11 +2181,12 @@ function App() {
               )}
             </div>
             <div hidden={abaAtual !== 'mais'}>
-              <h1 className="saudacao">Ferramentas</h1>
-              <p className="sub">Pequenos apoios para o seu tempo com Deus.</p>
-              <Missoes />
-              <OQueLer />
-              <Timer />
+              <div className="alternar">
+                {FERRAMENTAS.map(([id, nome]) => <button key={id} onClick={() => setFerramenta(id)} disabled={ferramenta === id}>{nome}</button>)}
+              </div>
+              {ferramenta === 'timer' && <Timer />}
+              {ferramenta === 'missoes' && <Missoes />}
+              {ferramenta === 'ler' && <OQueLer />}
             </div>
             <div hidden={abaAtual !== 'clubes'}>
               <h1 className="saudacao">Clubes</h1>
@@ -2014,7 +2205,7 @@ function App() {
         )}
         {rodape}
       </main>
-      <Menus abas={abas} aba={abaAtual} ir={ir} qual="baixo" />
+      <Menus abas={abas} aba={abaAtual} ir={ir} qual="baixo" logado={!!usuario} abrirFerramenta={abrirFerramenta} />
     </UsuarioCtx.Provider>
   );
 }
