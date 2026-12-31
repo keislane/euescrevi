@@ -1,25 +1,32 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import './estilo.css';
 
 // Tela PROVISÓRIA, só para testar cadastro, login e convites.
 // O visual definitivo vem do design da Eu escrevi.
 const API = import.meta.env.VITE_API_URL || 'https://api.euescrevi.com';
 
 async function chamar(caminho, opcoes = {}) {
-  const r = await fetch(API + caminho, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    ...opcoes,
-    body: opcoes.body ? JSON.stringify(opcoes.body) : undefined,
-  });
-  const dados = await r.json().catch(() => ({}));
-  return { ok: r.ok, status: r.status, dados };
+  try {
+    const r = await fetch(API + caminho, {
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      ...opcoes,
+      body: opcoes.body ? JSON.stringify(opcoes.body) : undefined,
+    });
+    const dados = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, dados };
+  } catch {
+    // Sem internet ou API fora do ar: devolve um erro comum em vez de travar a tela.
+    return { ok: false, status: 0, dados: { erro: 'Sem conexão no momento. Tente novamente.' } };
+  }
 }
 
+// O visual fica em estilo.css; aqui só o que ainda é referenciado pelos componentes.
 const estilo = {
-  pagina: { fontFamily: 'system-ui, sans-serif', maxWidth: 420, margin: '0 auto', padding: 24 },
-  campo: { display: 'block', width: '100%', boxSizing: 'border-box', padding: 10, margin: '6px 0 14px', fontSize: 16 },
-  botao: { padding: '10px 16px', fontSize: 16, cursor: 'pointer' },
+  pagina: {},
+  campo: {},
+  botao: { background: '#1d1d1f', color: '#fff', borderColor: '#1d1d1f' },
   erro: { color: '#b3261e' },
 };
 
@@ -211,7 +218,7 @@ function NomeCompleto({ usuario, aoSalvar }) {
     if (r.ok) aoSalvar(); else setMsg(r.dados.erro || 'Erro.');
   }
   return (
-    <div style={{ border: '1px solid #ccc', padding: 8, margin: '8px 0' }}>
+    <div className="cartao">
       <p>Complete seu nome real (só a administração vê). Depois de salvo, só a administração altera.</p>
       <input value={nome} maxLength={30} onChange={(e) => setNome(e.target.value)} placeholder="Nome" />{' '}
       <input value={sobrenome} maxLength={30} onChange={(e) => setSobrenome(e.target.value)} placeholder="Sobrenome" />{' '}
@@ -534,28 +541,33 @@ function Sino() {
   }
   if (!dados) return null;
   return (
-    <section>
-      <button onClick={abrir}>Sino {dados.naoLidas > 0 ? `(${dados.naoLidas} nova(s))` : ''}</button>
-      {aberto && dados.notificacoes.length > 0 && (
-        <button onClick={async () => { await chamar('/notificacoes', { method: 'DELETE' }); carregar(); }}>Limpar notificações</button>
-      )}
+    <div className="sino">
+      <button onClick={abrir} aria-label={dados.naoLidas > 0 ? `Notificações (${dados.naoLidas} novas)` : 'Notificações'} aria-expanded={aberto}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>
+        {dados.naoLidas > 0 && <span className="bolinha">{dados.naoLidas}</span>}
+      </button>
       {aberto && (
-        <ul>
-          {dados.notificacoes.length === 0 && <li>Nada por aqui.</li>}
-          {dados.notificacoes.map((n) => (
-            <li key={n.id} style={{ fontWeight: n.lida ? 400 : 700 }}>
-              {n.link ? (
-                <a href="#" onClick={(e) => { e.preventDefault(); setAberto(false); window.dispatchEvent(new CustomEvent('abrir-link', { detail: n.link })); }}>
-                  {n.titulo}{n.corpo ? `: ${n.corpo}` : ''}
-                </a>
-              ) : (
-                <>{n.titulo}{n.corpo ? `: ${n.corpo}` : ''}</>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="painel" role="dialog" aria-label="Notificações">
+          {dados.notificacoes.length > 0 && (
+            <button className="sutil" onClick={async () => { await chamar('/notificacoes', { method: 'DELETE' }); carregar(); }}>Limpar notificações</button>
+          )}
+          <ul>
+            {dados.notificacoes.length === 0 && <li>Nada por aqui.</li>}
+            {dados.notificacoes.map((n) => (
+              <li key={n.id} style={{ fontWeight: n.lida ? 400 : 700 }}>
+                {n.link ? (
+                  <a href="#" onClick={(e) => { e.preventDefault(); setAberto(false); window.dispatchEvent(new CustomEvent('abrir-link', { detail: n.link })); }}>
+                    {n.titulo}{n.corpo ? `: ${n.corpo}` : ''}
+                  </a>
+                ) : (
+                  <>{n.titulo}{n.corpo ? `: ${n.corpo}` : ''}</>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -838,7 +850,7 @@ function Clubes() {
   }
   return (
     <section id="secao-clubes">
-      <h2>Clubes</h2>
+      <h2>Seus clubes</h2>
       {convites.map((i) => (
         <p key={i.id}>Convite para "{i.nome}" <button onClick={() => responder(i.id, true)}>Aceitar</button> <button onClick={() => responder(i.id, false)}>Recusar</button></p>
       ))}
@@ -1012,7 +1024,7 @@ function Missoes() {
   }
 
   return (
-    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section>
       <h2>Missões</h2>
       {atual && (
         <div>
@@ -1048,7 +1060,7 @@ function OQueLer() {
     if (r.ok) { setRef(r.dados.referencia); setFlut(r.dados.flutuantes); setMsg(''); } else setMsg(r.dados.erro || 'Erro.');
   }
   return (
-    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section>
       <h2>O que vou ler hoje?</h2>
       <p style={{ color: '#999', fontSize: 14, lineHeight: 1.8 }}>{flut.join('  ·  ')}</p>
       {ref && <p style={{ fontSize: 28, fontFamily: 'Georgia, serif' }}>{ref}</p>}
@@ -1082,7 +1094,7 @@ function PainelMissoes() {
     if (r.ok) { setMsg(''); carregar(); } else setMsg(r.dados.erro || 'Erro.');
   }
   return (
-    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section>
       <h2>Biblioteca de missões (admin)</h2>
       <select value={cat} onChange={(e) => setCat(e.target.value)}>
         {['palavra', 'gentileza', 'gratidao', 'contemplacao', 'servico', 'bem-estar'].map((c) => <option key={c}>{c}</option>)}
@@ -1123,7 +1135,7 @@ function PreviaPublica() {
     setObras(r.ok ? r.dados.obras : []);
   }
   return (
-    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section>
       <h2>Descobrir</h2>
       {Object.entries(ROTULO_CAT).map(([c, nome]) => (
         <div key={c}>
@@ -1221,7 +1233,7 @@ function Descobrir() {
   }
 
   return (
-    <section ref={topoRef} style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section ref={topoRef}>
       <h2>Descobrir</h2>
       <p>{Object.entries(ROTULO_CAT).map(([c, n]) => <button key={c} disabled={c === cat} onClick={() => setCat(c)}>{n}</button>)}</p>
       <h3>Recomendar</h3>
@@ -1279,7 +1291,7 @@ function Estante() {
     carregar();
   }
   return (
-    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section>
       <h2>Na sua estante</h2>
       <p>{[['livros', 'Livros'], ['filmes', 'Filmes e séries'], ['musicas', 'Músicas']].map(([c, n]) => <button key={c} disabled={c === cat} onClick={() => setCat(c)}>{n}</button>)}</p>
       <BuscaObra categoria={cat} rotuloAcao={[[FEITO[cat], (o) => guardar(o, 'feito')], [QUERO[cat], (o) => guardar(o, 'quero')], ['♡ Favoritar', async (o) => { const r = await chamar('/estante/favorito', { method: 'POST', body: { ref: o.ref } }); setMsg(r.ok ? 'Adicionado aos favoritos.' : r.dados.erro || 'Erro.'); carregar(); }]]} />
@@ -1322,7 +1334,7 @@ function PainelDescobrir() {
   React.useEffect(() => { if (aberto) carregar(); }, [aberto, carregar]);
   if (!aberto) return <p><button onClick={() => setAberto(true)}>Abrir moderação do Descobrir (admin)</button></p>;
   return (
-    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section>
       <h2>Descobrir (admin)</h2>
       <h3>Pedidos de obras ({pedidos.length})</h3>
       {pedidos.map((p) => (
@@ -1373,7 +1385,7 @@ function PedirConvite() {
     if (r.ok) setMsg(r.dados.mensagem); else setErro(r.dados.erro || 'Erro.');
   }
   return (
-    <form onSubmit={enviar} style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <form onSubmit={enviar}>
       <h2>Pedir convite</h2>
       <p>O Eu escrevi é por convite. Deixe seu e-mail e a administração avalia.</p>
       <CampoEmail value={f.email} onChange={(e) => setF({ ...f, email: e.target.value, emailConfirmado: false })} confirmado={f.emailConfirmado} aoConfirmar={() => setF({ ...f, emailConfirmado: true })} required />
@@ -1465,7 +1477,7 @@ function Timer() {
   const mm = String(Math.floor(resta / 60)).padStart(2, '0');
   const ss = String(resta % 60).padStart(2, '0');
   return (
-    <section style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section>
       <h2>Timer</h2>
       <p style={{ fontSize: 48, fontFamily: 'Georgia, serif', margin: '8px 0' }}>{mm}:{ss}</p>
       {fim ? <button onClick={() => { setFim(null); setResta(0); }}>Parar</button> : (
@@ -1532,7 +1544,7 @@ function PainelGeral() {
     carregar();
   }
   return (
-    <section ref={topoRef} style={{ border: '1px solid #ccc', padding: 12, margin: '16px 0' }}>
+    <section ref={topoRef}>
       <h2>Administração geral</h2>
       {msg && <p style={{ wordBreak: 'break-all' }}>{msg}</p>}
       <h3>Pedidos de exclusão de conta ({exclusoes.length})</h3>
@@ -1849,82 +1861,161 @@ function Convites() {
   );
 }
 
+const ABAS_MEMBRO = [['eu', 'Eu'], ['mais', '+'], ['clubes', 'Clubes'], ['descobrir', 'Descobrir']];
+const ABAS_VISITANTE = [['descobrir', 'Descobrir'], ['eu', 'Eu']];
+const abaDoLink = (l) => (l.startsWith('/clubes') ? 'clubes' : l.startsWith('/descobrir') || l.startsWith('/estante') ? 'descobrir' : l.startsWith('/missoes') || l.startsWith('/ferramentas') ? 'mais' : 'eu');
+
+function Menus({ abas, aba, ir, qual }) {
+  const itens = [['blog', 'Blog'], ...abas];
+  const baixo = qual === 'baixo';
+  return (
+    <nav className={baixo ? 'menu-baixo' : 'menu-alto'} aria-label="Menu">
+      {itens.map(([id, nome]) => (id === 'blog'
+        ? <a key={id} href="https://euescrevi.com/">{nome}</a>
+        : (
+          <button key={id} className={`${aba === id ? 'ativo' : ''} ${baixo && id === 'mais' ? 'mais' : ''}`} onClick={() => ir(id)} aria-current={aba === id ? 'page' : undefined} aria-label={id === 'mais' ? 'Mais ferramentas' : undefined}>{nome}</button>
+        )))}
+    </nav>
+  );
+}
+
 function App() {
   const [usuario, setUsuario] = React.useState(undefined);
   const [esqueci, setEsqueci] = React.useState(false);
-  const [aba, setAba] = React.useState(new URLSearchParams(location.search).get('convite') ? 'cadastro' : 'entrar');
+  const [aba, setAbaEstado] = React.useState(() => location.hash.slice(1) || 'eu');
+  const [admAberto, setAdmAberto] = React.useState(false);
+  const [modo, setModo] = React.useState(new URLSearchParams(location.search).get('convite') ? 'cadastro' : 'entrar');
   const carregar = React.useCallback(async () => {
     const r = await chamar('/eu');
     setUsuario(r.ok ? r.dados.usuario : r.status === 401 ? null : false);
   }, []);
   React.useEffect(() => { carregar(); }, [carregar]);
+  const ir = React.useCallback((id) => {
+    setAbaEstado(id);
+    history.replaceState(null, '', `#${id}`);
+    window.scrollTo({ top: 0 });
+  }, []);
+  React.useEffect(() => {
+    function ao(e) {
+      const l = String(e.detail);
+      setAbaEstado(abaDoLink(l));
+      if (l.startsWith('/admin')) setAdmAberto(true);
+    }
+    window.addEventListener('abrir-link', ao);
+    return () => window.removeEventListener('abrir-link', ao);
+  }, []);
   async function sair() {
     await chamar('/auth/sair', { method: 'POST' });
     setUsuario(null);
+    ir('eu');
   }
   if (new URLSearchParams(location.search).get('redefinir')) {
     return (
-      <main style={estilo.pagina}>
-        <h1>Eu escrevi</h1>
-        <Redefinir />
-      </main>
+      <div className="miolo">
+        <div className="entrada">
+          <div className="logo">Eu escrevi</div>
+          <Redefinir />
+        </div>
+      </div>
     );
   }
+  const abas = usuario ? ABAS_MEMBRO : ABAS_VISITANTE;
+  const abaAtual = abas.some(([id]) => id === aba) ? aba : 'eu';
+  const rodape = (
+    <p className="rodape">
+      O Eu escrevi está em fase inicial: se encontrar algo estranho, nos avise.{' '}
+      <a href="https://euescrevi.com/faq/">Ajuda, regras da comunidade e contato</a>
+    </p>
+  );
   return (
-    <main style={estilo.pagina}>
-      <h1>Eu escrevi</h1>
-      <p style={{ color: '#666' }}>Tela provisória de testes.</p>
-      {usuario === undefined && <p>Carregando…</p>}
-      {usuario === false && <p style={estilo.erro}>A API não respondeu. Tente de novo em instantes.</p>}
-      {usuario === null && (
-        <>
-          <p>
-            <button onClick={() => setAba('entrar')} disabled={aba === 'entrar'}>Entrar</button>{' '}
-            <button onClick={() => setAba('cadastro')} disabled={aba === 'cadastro'}>Criar conta</button>
-          </p>
-          {esqueci ? (
-            <EsqueciSenha voltar={() => setEsqueci(false)} />
-          ) : aba === 'entrar' ? (
-            <>
-              <Entrar aoEntrar={carregar} />
-              <p><button type="button" onClick={() => setEsqueci(true)}>Esqueci minha senha</button></p>
-            </>
-          ) : (
-            <Cadastro aoEntrar={carregar} />
-          )}
-          <PedirConvite />
-          <PreviaPublica />
-        </>
-      )}
-      {usuario && (
-        <>
-          <p>Olá, <strong>{usuario.nome}</strong> (@{usuario.username}){usuario.papel === 'admin' ? ' · admin' : ''}.</p>
-          <p><button style={estilo.botao} onClick={sair}>Sair</button></p>
-          <UsuarioCtx.Provider value={usuario}><Sino />
-          <Leitura usuario={usuario} key={usuario.lista} />
-          <Rankings />
-          <ClubeAno />
-          <Clubes />
-          <Missoes />
-          <OQueLer />
-          <Timer />
-          <Descobrir />
-          <Estante /><ConviteNotificacoes /></UsuarioCtx.Provider>
-          <Avisos usuario={usuario} />
-          <Perfil usuario={usuario} aoSalvar={carregar} />
-          <ExcluirConta usuario={usuario} aoMudar={carregar} />
-          {usuario.papel === 'admin' && <EmailTeste />}
-          {usuario.papel === 'admin' && <PainelBlog />}
-          {usuario.papel === 'admin' && <PainelGeral />}
-          {usuario.papel === 'admin' && <PainelMissoes />}
-          {usuario.papel === 'admin' && <PainelDescobrir />}
-          <Convites />
-        </>
-      )}
-      <p style={{ fontSize: 13, color: '#777', marginTop: 32 }}>
-        O Eu escrevi está em fase inicial: se encontrar algo estranho, nos avise. <a href="https://euescrevi.com/faq/">Ajuda, regras da comunidade e contato</a>
-      </p>
-    </main>
+    <UsuarioCtx.Provider value={usuario || null}>
+      <header className="topo">
+        <div className="topo-miolo">
+          <a className="marca" href="/">Eu escrevi</a>
+          {usuario && <Sino />}
+          <Menus abas={abas} aba={abaAtual} ir={ir} qual="alto" />
+        </div>
+      </header>
+      <main className="miolo">
+        {usuario === undefined && <p>Carregando…</p>}
+        {usuario === false && <p className="erro">A API não respondeu. Tente de novo em instantes.</p>}
+
+        {usuario === null && (
+          <>
+            <div hidden={abaAtual !== 'eu'}>
+              <div className="entrada">
+                <div className="logo">Eu escrevi</div>
+                <p className="frase">Leia sua Bíblia. Registre aqui. Caminhe com amigos.</p>
+                <div className="alternar">
+                  <button onClick={() => { setModo('entrar'); setEsqueci(false); }} disabled={modo === 'entrar' && !esqueci}>Entrar</button>
+                  <button onClick={() => setModo('cadastro')} disabled={modo === 'cadastro'}>Criar conta</button>
+                </div>
+                {esqueci ? (
+                  <EsqueciSenha voltar={() => setEsqueci(false)} />
+                ) : modo === 'entrar' ? (
+                  <>
+                    <Entrar aoEntrar={carregar} />
+                    <p><button type="button" className="sutil" onClick={() => setEsqueci(true)}>Esqueci minha senha</button></p>
+                  </>
+                ) : (
+                  <Cadastro aoEntrar={carregar} />
+                )}
+                <PedirConvite />
+              </div>
+            </div>
+            <div hidden={abaAtual !== 'descobrir'}><PreviaPublica /></div>
+          </>
+        )}
+
+        {usuario && (
+          <>
+            <div hidden={abaAtual !== 'eu'}>
+              <h1 className="saudacao">Olá, {usuario.nome}</h1>
+              <p className="sub">@{usuario.username}{usuario.papel === 'admin' ? ' · administração' : ''}</p>
+              <Leitura usuario={usuario} key={usuario.lista} />
+              <Rankings />
+              <Avisos usuario={usuario} />
+              <Perfil usuario={usuario} aoSalvar={carregar} />
+              <Convites />
+              <ExcluirConta usuario={usuario} aoMudar={carregar} />
+              <p><button onClick={sair}>Sair</button></p>
+              {usuario.papel === 'admin' && (
+                <details open={admAberto} onToggle={(e) => setAdmAberto(e.currentTarget.open)}>
+                  <summary>Administração</summary>
+                  <EmailTeste />
+                  <PainelBlog />
+                  <PainelGeral />
+                  <PainelMissoes />
+                  <PainelDescobrir />
+                </details>
+              )}
+            </div>
+            <div hidden={abaAtual !== 'mais'}>
+              <h1 className="saudacao">Ferramentas</h1>
+              <p className="sub">Pequenos apoios para o seu tempo com Deus.</p>
+              <Missoes />
+              <OQueLer />
+              <Timer />
+            </div>
+            <div hidden={abaAtual !== 'clubes'}>
+              <h1 className="saudacao">Clubes</h1>
+              <p className="sub">Caminhar junto é mais leve. Não é competição.</p>
+              <ClubeAno />
+              <Clubes />
+            </div>
+            <div hidden={abaAtual !== 'descobrir'}>
+              <h1 className="saudacao">Descobrir</h1>
+              <p className="sub">Livros, filmes, séries e músicas que edificam, recomendados pela comunidade.</p>
+              <Descobrir />
+              <Estante />
+            </div>
+            <ConviteNotificacoes />
+          </>
+        )}
+        {rodape}
+      </main>
+      <Menus abas={abas} aba={abaAtual} ir={ir} qual="baixo" />
+    </UsuarioCtx.Provider>
   );
 }
 
