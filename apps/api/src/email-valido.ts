@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { log } from './log.js';
 
 // Exige "algo@dominio.ext": domínio com ponto e extensão de 2+ letras. Não bloqueia domínios de outros países.
 const FORMATO = /^[^\s@]+@(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}$/u;
@@ -47,16 +48,22 @@ export async function dominioRecebeEmail(dominio: string): Promise<boolean> {
       if ((await dns.resolveMx(dominio)).length > 0) return true;
     } catch (e) {
       const cod = (e as { code?: string }).code;
-      if (cod !== 'ENOTFOUND' && cod !== 'ENODATA') return true;
+      if (cod !== 'ENOTFOUND' && cod !== 'ENODATA') {
+        log.warn(`Checagem de domínio de e-mail sem resposta útil (${dominio}): ${cod ?? 'erro'}; aceito.`);
+        return true;
+      }
     }
     try {
       return (await dns.resolve4(dominio)).length > 0;
     } catch (e) {
       const cod = (e as { code?: string }).code;
+      if (cod !== 'ENOTFOUND' && cod !== 'ENODATA') log.warn(`Checagem de domínio de e-mail (A) sem resposta útil (${dominio}): ${cod ?? 'erro'}; aceito.`);
       return cod !== 'ENOTFOUND' && cod !== 'ENODATA';
     }
   })();
   const r = await Promise.race([consulta, limite]);
+  if (r === 'tempo') log.warn(`Checagem de domínio de e-mail demorou demais (${dominio}); aceito.`);
+  else if (!r) log.warn(`Domínio de e-mail sem MX nem endereço: ${dominio}`);
   return r === 'tempo' ? true : r;
 }
 
