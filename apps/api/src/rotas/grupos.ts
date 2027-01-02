@@ -4,6 +4,7 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { somarDias, diasEntre, sucessor } from '../clube.js';
 import { carregarClube, clubesDaPessoa, livrosDoClube, membrosDoClube, rankingDoClube, type Clube } from '../clubes-db.js';
 import { cfg } from '../config.js';
+import { coresPorUsername } from '../cores.js';
 import { sha256, tokenAleatorio } from '../crypto.js';
 import { getPool } from '../db.js';
 import { dataValida, hojeBrasilia } from '../idade.js';
@@ -111,11 +112,11 @@ grupos.get('/meus', async (c) => {
   // Quantas pessoas e as iniciais das três primeiras, para o cartão do clube.
   const ids = todos.map((x) => x.id);
   const [ms] = ids.length
-    ? await getPool().query<RowDataPacket[]>('SELECT m.club_id, LEFT(us.display_name, 1) AS ini FROM club_members m JOIN users us ON us.id = m.user_id WHERE m.club_id IN (?) ORDER BY m.joined_at', [ids])
+    ? await getPool().query<RowDataPacket[]>('SELECT m.club_id, LEFT(us.display_name, 1) AS ini, us.cor_perfil AS cor FROM club_members m JOIN users us ON us.id = m.user_id WHERE m.club_id IN (?) ORDER BY m.joined_at', [ids])
     : [[] as RowDataPacket[]];
   const comResumo = todos.map((x) => {
     const mm = ms.filter((r) => Number(r.club_id) === x.id);
-    return { ...x, membros: mm.length, iniciais: mm.slice(0, 3).map((r) => String(r.ini).toUpperCase()) };
+    return { ...x, membros: mm.length, iniciais: mm.slice(0, 3).map((r) => String(r.ini).toUpperCase()), cores: mm.slice(0, 3).map((r) => (r.cor as string | null) ?? null) };
   });
   return c.json({ ativos: comResumo.filter((x) => x.status === 'ativo'), encerrados: comResumo.filter((x) => x.status === 'encerrado') });
 });
@@ -132,7 +133,16 @@ grupos.get('/descobrir', async (c) => {
       ORDER BY c.id DESC LIMIT 100`,
     [u.id],
   );
-  return c.json({ clubes: r.map((x) => ({ id: Number(x.id), nome: x.nome, descricao: x.descricao, tipo: x.tipo, cor: (x.cor as string | null) ?? null, inicio: x.inicio, fim: x.fim, membros: Number(x.membros) })) });
+  const ids = r.map((x) => Number(x.id));
+  const [ms] = ids.length
+    ? await getPool().query<RowDataPacket[]>('SELECT m.club_id, LEFT(us.display_name, 1) AS ini, us.cor_perfil AS cor FROM club_members m JOIN users us ON us.id = m.user_id WHERE m.club_id IN (?) ORDER BY m.joined_at', [ids])
+    : [[] as RowDataPacket[]];
+  return c.json({
+    clubes: r.map((x) => {
+      const mm = ms.filter((y) => Number(y.club_id) === Number(x.id));
+      return { id: Number(x.id), nome: x.nome, descricao: x.descricao, tipo: x.tipo, privacidade: 'publico', cor: (x.cor as string | null) ?? null, inicio: x.inicio, fim: x.fim, membros: Number(x.membros), iniciais: mm.slice(0, 3).map((y) => String(y.ini).toUpperCase()), cores: mm.slice(0, 3).map((y) => (y.cor as string | null) ?? null) };
+    }),
+  });
 });
 
 // ---------- Entrar por código ----------
@@ -235,7 +245,7 @@ grupos.get('/:id{[0-9]+}', async (c) => {
   // Clube privado não existe para quem não é membro (nem convidado diretamente).
   if (clube.privacidade === 'privado' && !papel) return c.json(naoEncontrado, 404);
 
-  let ranking: Array<{ posicao: number; nome: string; username: string; valor: number; concluiuEm: string | null; eu: boolean }>;
+  let ranking: Array<{ posicao: number; nome: string; username: string; valor: number; concluiuEm: string | null; eu: boolean; cor?: string | null }>;
   if (clube.status === 'encerrado') {
     const [r] = await getPool().query<RowDataPacket[]>(
       `SELECT x.user_id, x.posicao, x.valor, DATE_FORMAT(x.concluiu_em, '%Y-%m-%d') AS concluiu, u.display_name, u.username
@@ -246,6 +256,9 @@ grupos.get('/:id{[0-9]+}', async (c) => {
   } else {
     ranking = (await rankingDoClube(clube)).map((x) => ({ posicao: x.posicao, nome: x.item.nome, username: x.item.username, valor: x.item.valor, concluiuEm: x.item.concluiuEm, eu: x.item.id === u.id }));
   }
+
+  const coresR = await coresPorUsername(ranking.map((x) => x.username));
+  ranking = ranking.map((x) => ({ ...x, cor: coresR.get(x.username) ?? null }));
 
   let pendencias = 0;
   if (ehGestor(papel)) {

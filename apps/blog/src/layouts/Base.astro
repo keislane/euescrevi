@@ -172,6 +172,7 @@ const jsonLd =
   .artigo-topo { display: flex; align-items: center; gap: 10px; }
   .artigo h1 { font-size: 2rem; line-height: 1.15; font-weight: 800; letter-spacing: -.03em; margin: 14px 0 8px; }
   .autoria { color: var(--suave); font-size: 13px; font-weight: 600; margin-bottom: 18px; }
+  .assinatura { font-family: 'Fraunces Variable', 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-size: 16px; color: var(--suave); margin: 4px 0 14px; }
   .texto { font-size: 1.06rem; line-height: 1.85; }
   .texto p { margin: 0 0 1.1em; }
   .texto h2 { font-size: 1.3rem; line-height: 1.25; margin: 1.8em 0 .5em; letter-spacing: -.01em; }
@@ -183,7 +184,7 @@ const jsonLd =
   .texto blockquote { margin: 1.4em 0; padding: .2em 0 .2em 1em; border-left: 4px solid var(--acento); color: var(--suave); }
   .texto ul, .texto ol { padding-left: 1.3em; margin: 0 0 1.1em; }
   /* Frase em destaque: aspas grandes e coloridas */
-  .texto aside.destaque { --q: var(--acento); position: relative; margin: 1.8em 0; padding: 3rem 1.6rem 3.2rem; background: var(--leve); border-radius: 28px; font-family: 'Fraunces Variable', 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-size: 1.35rem; line-height: 1.45; letter-spacing: -.01em; text-align: left; }
+  .texto aside.destaque { --q: var(--acento); position: relative; margin: 1.8em 0; padding: 3rem 1.6rem 3.2rem; background: color-mix(in srgb, var(--leve) 50%, var(--fundo)); box-shadow: 0 14px 28px -16px rgba(48, 48, 68, .28); border-radius: 28px; font-family: 'Fraunces Variable', 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-size: 1.35rem; line-height: 1.45; letter-spacing: -.01em; text-align: left; }
   .texto aside.destaque::before, .texto aside.destaque::after { position: absolute; font-family: 'Fraunces Variable', Georgia, serif; font-style: normal; font-weight: 800; font-size: 4.6rem; line-height: 1; }
   .texto aside.destaque::before { content: '\201C'; left: 1.1rem; top: .7rem; color: var(--q); }
   .texto aside.destaque::after { content: '\201D'; right: 1.1rem; bottom: -.5rem; color: var(--lilas); }

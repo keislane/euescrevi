@@ -28,6 +28,7 @@ const cadastroSchema = z.object({
   nascimento: z.string().refine(dataValida, 'Data de nascimento inválida.'),
   maiorDeIdade: z.literal(true, { message: 'Confirme que você tem 18 anos ou mais.' }),
   emailConfirmado: z.boolean().optional(),
+  cor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida.').optional(),
 });
 
 const MSG_CONVITE = 'Convite inválido ou expirado.';
@@ -86,9 +87,9 @@ auth.post('/cadastro', async (c) => {
     let userId: number;
     try {
       const [ins] = await conn.query<ResultSetHeader>(
-        `INSERT INTO users (username, display_name, first_name, last_name, email, password_hash, birth_date_enc, role)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [d.username, `${d.nome} ${d.sobrenome}`, d.nome, d.sobrenome, d.email, hashDaSenha, nascimentoCifrado, papel],
+        `INSERT INTO users (username, display_name, first_name, last_name, email, password_hash, birth_date_enc, role, cor_perfil)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [d.username, `${d.nome} ${d.sobrenome}`, d.nome, d.sobrenome, d.email, hashDaSenha, nascimentoCifrado, papel, d.cor ?? null],
       );
       userId = ins.insertId;
     } catch (e) {

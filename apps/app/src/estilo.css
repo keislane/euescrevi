@@ -248,6 +248,8 @@ details.cartao-rank { padding: 0; overflow: hidden; }
 .voltar-lima.flutuante { pointer-events: auto; }
 .artigo .titulo-artigo { font-size: 2rem; line-height: 1.15; font-weight: 800; letter-spacing: -.03em; margin-top: 16px; }
 .autoria { color: var(--suave); font-size: .8rem; font-weight: 600; }
+.assinatura { font-family: 'Fraunces Variable', 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-size: 1rem; color: var(--suave); margin: 4px 0 10px; }
+.autor-cartao { display: block; margin-top: 4px; font-size: .72rem; font-weight: 600; color: rgba(48, 48, 68, .5); }
 .artigo { --acento: var(--lima); }
 .texto { font-size: 1.05rem; line-height: 1.85; }
 .texto p { margin: 0 0 1.1em; }
@@ -258,7 +260,7 @@ details.cartao-rank { padding: 0; overflow: hidden; }
 .texto mark { background: color-mix(in srgb, var(--acento) 70%, transparent); color: inherit; padding: .05em .25em; border-radius: 6px; }
 .texto blockquote { margin: 1.4em 0; padding: .2em 0 .2em 1em; border-left: 4px solid var(--acento); color: var(--suave); }
 .texto ul, .texto ol { padding-left: 1.3em; margin: 0 0 1.1em; }
-.texto aside.destaque { --q: var(--acento); position: relative; margin: 1.8em 0; padding: 3rem 1.6rem 3.2rem; background: var(--leve); border-radius: 28px; font-family: 'Fraunces Variable', 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-size: 1.35rem; line-height: 1.45; letter-spacing: -.01em; }
+.texto aside.destaque { --q: var(--acento); position: relative; margin: 1.8em 0; padding: 3rem 1.6rem 3.2rem; background: color-mix(in srgb, var(--leve) 50%, var(--fundo)); box-shadow: 0 14px 28px -16px rgba(48, 48, 68, .28); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: 28px; font-family: 'Fraunces Variable', 'Fraunces', Georgia, serif; font-style: italic; font-weight: 600; font-size: 1.35rem; line-height: 1.45; letter-spacing: -.01em; }
 .texto aside.destaque::before, .texto aside.destaque::after { position: absolute; font-family: 'Fraunces Variable', Georgia, serif; font-style: normal; font-weight: 800; font-size: 4.6rem; line-height: 1; }
 .texto aside.destaque::before { content: '\201C'; left: 1.1rem; top: .7rem; color: var(--q); }
 .texto aside.destaque::after { content: '\201D'; right: 1.1rem; bottom: -.5rem; color: var(--lilas); }
@@ -299,3 +301,5 @@ details.cartao-rank { padding: 0; overflow: hidden; }
 .linha-hist { display: flex; gap: 10px; padding: 6px 0; font-size: .8rem; }
 .linha-hist b { flex: none; font-variant-numeric: tabular-nums; }
 .linha-hist span { color: var(--suave); }
+
+.painel-carrossel { margin: 0 22px; background: rgba(255, 255, 255, .55); border-radius: 22px; padding: 12px 8px 8px; color: #303044; }

@@ -694,4 +694,23 @@ export const MIGRACOES: Migracao[] = [
       'ALTER TABLE club_posts MODIFY club_id BIGINT UNSIGNED NULL, ADD COLUMN escopo VARCHAR(20) NULL, ADD KEY ix_cp_escopo (escopo, id)',
     ],
   },
+  {
+    id: '025_clube_os_4_evangelhos',
+    // Clube público da administração com os 4 Evangelhos e as cartas de João (o limite de 4 livros vale só para pessoas comuns).
+    statements: [
+      `INSERT INTO clubs (nome, descricao, tipo, privacidade, lista, book_id, inicio, fim, created_by, cor)
+       SELECT 'Os 4 Evangelhos', 'Mateus, Marcos, Lucas, João e as cartas de João (1, 2 e 3 João), ao longo de 2027.', 'livros', 'publico', 'protestante', 40, '2027-01-01', '2027-12-31', u.id, '#d4f3e5'
+         FROM users u WHERE u.role = 'admin' AND u.status = 'ativo'
+          AND NOT EXISTS (SELECT 1 FROM clubs WHERE nome = 'Os 4 Evangelhos')
+        ORDER BY u.id LIMIT 1`,
+      `INSERT IGNORE INTO club_books (club_id, book_id, ordem)
+       SELECT c.id, b.id, FIELD(b.id, 40, 41, 42, 43, 62, 63, 64) - 1 FROM clubs c JOIN bible_books b ON b.id IN (40, 41, 42, 43, 62, 63, 64) WHERE c.nome = 'Os 4 Evangelhos'`,
+      `INSERT IGNORE INTO club_members (club_id, user_id, papel, joined_on)
+       SELECT c.id, c.created_by, 'admin', '2027-01-01' FROM clubs c WHERE c.nome = 'Os 4 Evangelhos'`,
+    ],
+  },
+  {
+    id: '026_cor_do_perfil',
+    statements: ['ALTER TABLE users ADD COLUMN cor_perfil CHAR(7) NULL'],
+  },
 ];

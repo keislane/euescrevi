@@ -49,9 +49,10 @@ const perfilSchema = z
     nome: z.string().trim().min(1, 'Informe seu nome.').max(60, 'O nome pode ter até 60 caracteres.'),
     lista: z.enum(['protestante', 'catolica'], { message: 'Lista inválida.' }),
     silenciarConvitesClube: z.boolean(),
+    cor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida.'),
   })
   .partial()
-  .refine((d) => d.nome !== undefined || d.lista !== undefined || d.silenciarConvitesClube !== undefined, 'Nada para alterar.');
+  .refine((d) => d.nome !== undefined || d.lista !== undefined || d.silenciarConvitesClube !== undefined || d.cor !== undefined, 'Nada para alterar.');
 
 eu.patch('/', async (c) => {
   const u = c.get('usuario');
@@ -64,12 +65,12 @@ eu.patch('/', async (c) => {
     if (Number(n[0]?.n ?? 0) === 0) return c.json({ erro: 'A lista católica ainda não está disponível.' }, 409);
   }
   await getPool().query(
-    'UPDATE users SET display_name = COALESCE(?, display_name), bible_list = COALESCE(?, bible_list), silenciar_convites_clube = COALESCE(?, silenciar_convites_clube) WHERE id = ?',
-    [d.nome ?? null, d.lista ?? null, d.silenciarConvitesClube === undefined ? null : d.silenciarConvitesClube ? 1 : 0, u.id],
+    'UPDATE users SET display_name = COALESCE(?, display_name), bible_list = COALESCE(?, bible_list), silenciar_convites_clube = COALESCE(?, silenciar_convites_clube), cor_perfil = COALESCE(?, cor_perfil) WHERE id = ?',
+    [d.nome ?? null, d.lista ?? null, d.silenciarConvitesClube === undefined ? null : d.silenciarConvitesClube ? 1 : 0, d.cor ?? null, u.id],
   );
   const lista = d.lista ?? u.lista;
   if (lista !== u.lista) await recalcularAbertos(u.id, lista);
-  return c.json({ usuario: { ...u, nome: d.nome ?? u.nome, lista } });
+  return c.json({ usuario: { ...u, nome: d.nome ?? u.nome, lista, cor: d.cor ?? u.cor } });
 });
 
 // Quem se cadastrou antes da regra do sobrenome completa o nome real uma vez. Depois disso só a administração altera.

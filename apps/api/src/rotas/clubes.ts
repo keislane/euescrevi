@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { RowDataPacket } from 'mysql2';
 import { calcularClubeAno, rankingClubeAno } from '../clube-ano.js';
 import { cfg } from '../config.js';
+import { coresPorUsername } from '../cores.js';
 import { getPool } from '../db.js';
 import { exigeLogin, type Usuario } from '../sessao.js';
 
@@ -22,7 +23,7 @@ clubes.get(SLUG_ANO, async (c) => {
   const u = c.get('usuario');
   const ano = cfg.anoClubeOficial;
   const [membros] = await getPool().query<RowDataPacket[]>(
-    `SELECT u.id, u.username, u.display_name, u.bible_list
+    `SELECT u.id, u.username, u.display_name, u.bible_list, u.cor_perfil
        FROM year_club_members m JOIN users u ON u.id = m.user_id AND u.status = 'ativo'
       WHERE m.ano = ?`,
     [ano],
@@ -42,16 +43,20 @@ clubes.get(SLUG_ANO, async (c) => {
   const ranking = rankingClubeAno(calculado);
   const eu = calculado.find((x) => x.id === u.id) ?? null;
   const minha = ranking.find((x) => x.item.id === u.id);
+  const coresB = await coresPorUsername(ranking.slice(0, 100).map((x) => x.item.username));
   return c.json({
     ano,
     participando: eu !== null,
     participantes: membros.length,
+    iniciais: membros.slice(0, 3).map((m) => String(m.display_name).slice(0, 1).toUpperCase()),
+    cores: membros.slice(0, 3).map((m) => (m.cor_perfil as string | null) ?? null),
     meu: eu && { lidos: eu.lidos, total: eu.total, percentual: eu.percentual, trilha: eu.trilha, concluiuEm: eu.concluiuEm },
     minhaPosicao: minha ? minha.posicao : null,
     ranking: ranking.slice(0, 100).map((x) => ({
       posicao: x.posicao,
       nome: x.item.nome,
       username: x.item.username,
+      cor: coresB.get(x.item.username) ?? null,
       trilha: x.item.trilha,
       percentual: x.item.percentual,
       concluiuEm: x.item.concluiuEm,

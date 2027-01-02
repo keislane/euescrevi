@@ -13,6 +13,7 @@ export interface Usuario {
   email: string;
   lista: 'protestante' | 'catolica';
   papel: 'membro' | 'admin';
+  cor: string | null;
 }
 
 type Env = { Variables: { usuario: Usuario } };
@@ -50,7 +51,7 @@ export async function usuarioAtual(c: Context): Promise<Usuario | null> {
   const token = getCookie(c, COOKIE);
   if (!token) return null;
   const [linhas] = await getPool().query<RowDataPacket[]>(
-    `SELECT u.id, u.username, u.display_name, u.email, u.bible_list, u.role
+    `SELECT u.id, u.username, u.display_name, u.email, u.bible_list, u.role, u.cor_perfil
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = ? AND s.expires_at > ? AND u.status = 'ativo'`,
     [sha256(token), new Date()],
@@ -64,6 +65,7 @@ export async function usuarioAtual(c: Context): Promise<Usuario | null> {
     email: u.email,
     lista: u.bible_list,
     papel: u.role,
+    cor: (u.cor_perfil as string | null) ?? null,
   };
 }
 

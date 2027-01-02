@@ -19,8 +19,8 @@ const proximos = [...artigos.slice(indice + 1), ...artigos.slice(0, indice)].sli
       <a class="redondo" href="/artigos/" aria-label="Voltar para os artigos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg></a>
     </div>
     <h1>{artigo.titulo}</h1>
-    {artigo.autor && <p class="autoria">Por {artigo.autor}</p>}
     <div class="texto" set:html={artigo.html} />
+    {artigo.autor && <p class="assinatura">Eu {artigo.autor}, escrevi.</p>}
 
     <div class="acoes" id="acoes" data-api={API_URL} data-slug={artigo.slug} data-titulo={artigo.titulo}>
       <button type="button" id="b-curtir" aria-pressed="false" aria-label="Curtir" title="Curtir">

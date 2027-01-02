@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2';
+import { coresPorUsername } from '../cores.js';
 import { getPool } from '../db.js';
 import { hojeBrasilia } from '../idade.js';
 import { classificar, intervaloDeChave, periodosDe, type Periodo } from '../periodos.js';
@@ -64,7 +65,8 @@ rankings.get('/:tipo{frequencia|livros}', async (c) => {
     [tipo, periodo, i.chave],
   );
   const todos = classificar(linhas.map((l) => ({ id: Number(l.user_id), valor: Number(l.valor), nome: l.display_name as string, username: l.username as string })));
-  const mostrar = (x: (typeof todos)[number]) => ({ posicao: x.posicao, nome: x.item.nome, username: x.item.username, valor: x.item.valor, eu: x.item.id === u.id });
+  const cores = await coresPorUsername(todos.filter((x) => x.posicao <= 3).map((x) => x.item.username).concat(todos.filter((x) => x.item.id === u.id).map((x) => x.item.username)));
+  const mostrar = (x: (typeof todos)[number]) => ({ posicao: x.posicao, nome: x.item.nome, username: x.item.username, cor: cores.get(x.item.username) ?? null, valor: x.item.valor, eu: x.item.id === u.id });
   const minha = todos.find((x) => x.item.id === u.id);
   return c.json({
     ...base,

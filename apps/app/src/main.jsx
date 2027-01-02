@@ -111,9 +111,26 @@ function Entrar({ aoEntrar }) {
   );
 }
 
+const CORES_PERFIL = ['#b99af7', '#75d6b0', '#ff9b91', '#75d9d2', '#ffe49a', '#f4c9d8', '#d9e85b', '#a9c4f5'];
+
+/** Escolha da cor do ícone (a bolinha com a inicial) que aparece para você e para os outros. */
+function SeletorCor({ valor, aoMudar, inicial = '?' }) {
+  return (
+    <div style={{ margin: '0 0 14px' }}>
+      <div style={{ fontSize: '.8rem', fontWeight: 700, marginBottom: 8 }}>Cor do seu ícone</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="radiogroup" aria-label="Cor do seu ícone">
+        {CORES_PERFIL.map((c) => (
+          <button type="button" key={c} role="radio" aria-checked={valor === c} aria-label={`Cor ${c}`} onClick={() => aoMudar(c)}
+            style={{ width: 34, height: 34, borderRadius: '50%', padding: 0, background: c, color: '#303044', fontWeight: 800, border: valor === c ? '3px solid var(--tinta)' : '3px solid transparent', boxShadow: '0 0 0 1px rgba(48,48,68,.12)' }}>{valor === c ? inicial : ''}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Cadastro({ aoEntrar }) {
   const codigoDaUrl = new URLSearchParams(location.search).get('convite') || '';
-  const [f, setF] = React.useState({ codigo: codigoDaUrl, username: '', nome: '', sobrenome: '', email: '', senha: '', nascimento: '', maiorDeIdade: false, emailConfirmado: false });
+  const [f, setF] = React.useState({ codigo: codigoDaUrl, username: '', nome: '', sobrenome: '', email: '', senha: '', nascimento: '', maiorDeIdade: false, emailConfirmado: false, cor: CORES_PERFIL[0] });
   const [erro, setErro] = React.useState('');
   const muda = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   async function enviar(e) {
@@ -147,6 +164,7 @@ function Cadastro({ aoEntrar }) {
         value={f.nascimento}
         onChange={(e) => setF({ ...f, nascimento: mascararData(e.target.value) })}
       />
+      <SeletorCor valor={f.cor} aoMudar={(c) => setF({ ...f, cor: c })} inicial={(f.nome || '?').trim()[0]?.toUpperCase()} />
       <label style={{ display: 'block', margin: '0 0 14px' }}>
         <input type="checkbox" checked={f.maiorDeIdade} onChange={muda('maiorDeIdade')} /> Tenho 18 anos ou mais
       </label>
@@ -268,11 +286,12 @@ function ExcluirConta({ usuario, aoMudar }) {
 function Perfil({ usuario, aoSalvar }) {
   const [nome, setNome] = React.useState(usuario.nome);
   const [lista, setLista] = React.useState(usuario.lista);
+  const [cor, setCor] = React.useState(usuario.cor || corDoAvatar(usuario.nome));
   const [msg, setMsg] = React.useState('');
   async function salvar(e) {
     e.preventDefault();
     setMsg('');
-    const r = await chamar('/eu', { method: 'PATCH', body: { nome, lista } });
+    const r = await chamar('/eu', { method: 'PATCH', body: { nome, lista, cor } });
     if (r.ok) {
       setMsg('Salvo.');
       aoSalvar();
@@ -283,6 +302,7 @@ function Perfil({ usuario, aoSalvar }) {
       <h2>Perfil</h2>
       <Campo rotulo="Como você quer aparecer para os outros (nome de exibição)" value={nome} maxLength={60} onChange={(e) => setNome(e.target.value)} />
       <NomeCompleto usuario={usuario} aoSalvar={aoSalvar} />
+      <SeletorCor valor={cor} aoMudar={setCor} inicial={(nome || '?').trim()[0]?.toUpperCase()} />
       <label>
         Lista bíblica
         <select style={estilo.campo} value={lista} onChange={(e) => setLista(e.target.value)}>
@@ -349,11 +369,11 @@ const CARTOES_MURAL = ['#f6cbd9', '#d4f3e5', '#ffe49a', '#e9dfff', '#d3dffa'];
 const CORES_AVATAR_CLUBE = ['#e9dfff', '#d4f3e5', '#ffe4c4', '#dce8fa', '#f9dce7'];
 const duracao = (c) => (c.inicio && c.fim ? Math.round((new Date(c.fim) - new Date(c.inicio)) / 86400000) + 1 : null);
 
-function PilhaAvatares({ iniciais = [], pequeno }) {
+function PilhaAvatares({ iniciais = [], cores = [], pequeno }) {
   return (
     <span style={{ display: 'inline-flex' }}>
       {iniciais.slice(0, 3).map((n, i) => (
-        <span key={i} style={{ width: pequeno ? 20 : 28, height: pequeno ? 20 : 28, fontSize: pequeno ? 9 : 11, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, border: '2px solid #fff', background: CORES_AVATAR_CLUBE[i % 5], color: '#303044', marginLeft: i ? -6 : 0 }}>{n}</span>
+        <span key={i} style={{ width: pequeno ? 20 : 28, height: pequeno ? 20 : 28, fontSize: pequeno ? 9 : 11, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, border: '2px solid #fff', background: cores[i] || CORES_AVATAR_CLUBE[i % 5], color: '#303044', marginLeft: i ? -6 : 0 }}>{n}</span>
       ))}
     </span>
   );
@@ -370,7 +390,7 @@ function CartaoClube({ c, i, abrir, extra, children }) {
       </div>
       <div style={{ fontSize: '1.25rem', fontWeight: 800 }}>{c.nome}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
-        {c.iniciais && <PilhaAvatares iniciais={c.iniciais} pequeno />}
+        {c.iniciais && <PilhaAvatares iniciais={c.iniciais} cores={c.cores} pequeno />}
         <span style={{ fontSize: 11, fontWeight: 600, opacity: .7 }}>{c.membros ? `${c.membros} participante${c.membros === 1 ? '' : 's'}` : extra}</span>
       </div>
       {c.descricao && <div style={{ fontSize: '.75rem', fontWeight: 500, opacity: .75, marginTop: 8 }}>{c.descricao}</div>}
@@ -858,7 +878,7 @@ function Clubes() {
   // O clube oficial é um cartão como os outros, sempre o primeiro da lista.
   const itemBiblia = biblia && {
     id: 'ano', nome: 'A Bíblia em Um ano', tipo: 'livros', privacidade: 'publico', cor: '#ffe49a', inicio: `${biblia.ano}-01-01`, fim: `${biblia.ano}-12-31`,
-    descricao: `Só contam capítulos lidos em ${biblia.ano}.`, membros: biblia.participantes, iniciais: biblia.ranking.slice(0, 3).map((x) => x.nome[0]),
+    descricao: `Só contam capítulos lidos em ${biblia.ano}.`, membros: biblia.participantes, iniciais: biblia.iniciais || [], cores: biblia.cores || [],
     ranking: biblia.ranking.map((x) => ({ posicao: x.posicao, nome: x.nome, username: x.username, valor: x.percentual, eu: x.eu })), unidade: '%',
   };
   const ativos = [...(itemBiblia ? [itemBiblia] : []), ...(meus?.ativos || []).map((c) => ({ ...c, ranking: rankings[c.id]?.ranking, unidade: c.tipo === 'frequencia' ? 'dias' : 'cap.' }))];
@@ -908,18 +928,18 @@ function Clubes() {
               <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Icone nome={atual.privacidade === 'privado' ? 'cadeado' : 'globo'} tam={15} /><span className="pilula">{(idx % ativos.length) + 1}/{ativos.length}</span></span>
             </div>
             <div style={{ fontSize: '1.5rem', fontWeight: 800, lineHeight: 1.15 }}>{atual.nome}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 12px' }}><PilhaAvatares iniciais={atual.iniciais} /><span style={{ fontSize: '.78rem', fontWeight: 600, opacity: .75 }}>{atual.membros} participante{atual.membros === 1 ? '' : 's'}</span></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 12px' }}><PilhaAvatares iniciais={atual.iniciais} cores={atual.cores} /><span style={{ fontSize: '.78rem', fontWeight: 600, opacity: .75 }}>{atual.membros} participante{atual.membros === 1 ? '' : 's'}</span></div>
             <div style={{ position: 'relative' }}>
-              <button aria-label="Clube anterior" onClick={(e) => { e.stopPropagation(); passar(-1); }} className="seta-carrossel" style={{ left: -10 }}>‹</button>
-              <button aria-label="Próximo clube" onClick={(e) => { e.stopPropagation(); passar(1); }} className="seta-carrossel" style={{ right: -10 }}>›</button>
-              <div style={{ background: '#fff', borderRadius: 24, padding: '14px 12px 12px', color: '#303044' }}>
+              <button aria-label="Clube anterior" onClick={(e) => { e.stopPropagation(); passar(-1); }} className="seta-carrossel" style={{ left: -6 }}>‹</button>
+              <button aria-label="Próximo clube" onClick={(e) => { e.stopPropagation(); passar(1); }} className="seta-carrossel" style={{ right: -6 }}>›</button>
+              <div className="painel-carrossel">
                 <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em', opacity: .55, margin: '0 6px 6px' }}>Ranking em destaque</div>
                 {[0, 1, 2, 3, 4].map((i) => {
                   const x = atual.ranking?.[i];
                   return (
                     <div key={i} className="linha-rank" style={{ background: x?.eu ? '#f4f0ff' : 'none' }}>
                       <span style={{ opacity: .55, fontSize: '.78rem' }}>{x ? `${x.posicao}º` : `${i + 1}º`}</span>
-                      {x ? <span className="avatar-mini" style={{ background: corDoAvatar(x.nome) }}>{(x.nome || '?')[0].toUpperCase()}</span> : <span />}
+                      {x ? <span className="avatar-mini" style={{ background: x.cor || corDoAvatar(x.nome) }}>{(x.nome || '?')[0].toUpperCase()}</span> : <span />}
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x ? x.nome : ''}</span>
                       <span>{x ? <b className="valor-rank">{x.valor}{atual.unidade === '%' ? '%' : ` ${unid(x.valor, atual.unidade)}`}</b> : ''}</span>
                     </div>
@@ -941,7 +961,7 @@ function Clubes() {
             const pos = d?.minhaPosicao?.posicao ?? d?.podio?.find((x) => x.eu)?.posicao;
             const info = INFO_RANKING[t];
             return (
-              <CartaoEu key={t} chave={t} cor={i === 0 ? '#d4f3e5' : '#e9dfff'} titulo={info.nome} sub={pos ? `Você está em ${pos}º lugar` : 'Sem posição ainda'} aoEntrar={() => setAberto(`rk-${t}`)}>
+              <CartaoEu key={t} chave={t} cor={i === 0 ? '#d4f3e5' : '#ffd9c4'} titulo={info.nome} sub={pos ? `Você está em ${pos}º lugar` : 'Sem posição ainda'} aoEntrar={() => setAberto(`rk-${t}`)}>
                 {!d ? <div className="esqueleto" style={{ height: 40 }} /> : d.podio.length === 0 ? <small>Ninguém no ranking ainda.</small> : d.podio.slice(0, 5).map((x) => <div key={x.username} className="linha-entre" style={{ fontSize: '.75rem', fontWeight: 700, padding: '4px 0' }}><span>{x.posicao}º {x.nome}{x.eu ? ' (Você)' : ''}</span><span>{x.valor} {unid(x.valor, info.unidade)}</span></div>)}
               </CartaoEu>
             );
@@ -972,8 +992,8 @@ function Clubes() {
       {modo === 'desempenho' && <HistoricoDesempenho dias={historico} />}
       {story && <StoryModal blocos={story} fechar={() => setStory(null)} />}
 
-      {descobrir.map((c, i) => (
-        <CartaoClube key={c.id} c={{ ...c, privacidade: 'publico', cor: c.cor }} i={i + 1} abrir={() => setExpandido(expandido === c.id ? null : c.id)}>
+      {modo === 'compacto' && descobrir.map((c, i) => (
+        <CartaoClube key={c.id} c={c} i={i + 1} abrir={() => setExpandido(expandido === c.id ? null : c.id)}>
           {expandido === c.id && (
             <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(48,48,68,.12)', display: 'flex', gap: 8 }}>
               <button className="escuro" style={{ flex: 1 }} onClick={() => pedir(c.id)}>Pedir para participar</button>
@@ -2099,7 +2119,7 @@ function TopBar({ extra }) {
           <Icone nome="sino" tam={18} />
           {naoLidas > 0 && <span className="ponto" />}
         </button>
-        <button className="redondo avatar" style={{ background: corDoAvatar(usuario?.nome) }} onClick={() => ir('perfil')} aria-label="Configurações">{(usuario?.nome || '?').trim()[0]?.toUpperCase()}</button>
+        <button className="redondo avatar" style={{ background: usuario?.cor || corDoAvatar(usuario?.nome) }} onClick={() => ir('perfil')} aria-label="Configurações">{(usuario?.nome || '?').trim()[0]?.toUpperCase()}</button>
       </div>
     </div>
   );
@@ -2544,7 +2564,7 @@ function Leitura({ usuario, irLog, ativa }) {
   const posDe = (lista) => lista?.find((x) => x.eu)?.posicao ?? null;
   const rankInfo = {
     'rank-frequencia': { nome: 'Ranking global de Frequência', unidade: 'dias', t: 'frequencia', cor: '#e8f6ef' },
-    'rank-livros': { nome: 'Ranking global de Livros', unidade: 'cap.', t: 'livros', cor: '#efeafb' },
+    'rank-livros': { nome: 'Ranking global de Livros', unidade: 'cap.', t: 'livros', cor: '#ffd9c4' },
   };
   const rankRows = [
     ...Object.entries(rankInfo).map(([chave, r]) => { const d = rk[r.t]; return { chave, nome: r.nome, unidade: r.unidade, pos: d?.minhaPosicao?.posicao ?? d?.podio?.find((x) => x.eu)?.posicao ?? null, podio: d?.podio }; }),
@@ -2737,7 +2757,7 @@ function EditarFrequencia({ voltar }) {
 
 const INFO_RANKING = {
   frequencia: { nome: 'Ranking global de Frequência', unidade: 'dias', cor: '#e8f6ef' },
-  livros: { nome: 'Ranking global de Livros', unidade: 'cap.', cor: '#efeafb' },
+  livros: { nome: 'Ranking global de Livros', unidade: 'cap.', cor: '#ffd9c4' },
 };
 
 /** Página de um ranking global: períodos, posições e participação. */
@@ -3096,7 +3116,7 @@ function TelaPerfil({ usuario, aoMudar, sair, voltar, admAberto, setAdmAberto })
     <div className="tela">
       <Cab titulo="Configurações" voltar={voltar} />
       <div className="cartao g linha-entre" style={{ justifyContent: 'flex-start', gap: 14 }}>
-        <div className="redondo avatar" style={{ width: 56, height: 56, fontSize: '1.25rem', background: corDoAvatar(usuario.nome) }}>{usuario.nome.trim()[0]?.toUpperCase()}</div>
+        <div className="redondo avatar" style={{ width: 56, height: 56, fontSize: '1.25rem', background: usuario.cor || corDoAvatar(usuario.nome) }}>{usuario.nome.trim()[0]?.toUpperCase()}</div>
         <div><div style={{ fontSize: '1rem', fontWeight: 800 }}>{usuario.nome}</div><small>@{usuario.username}{usuario.papel === 'admin' ? ' · administração' : ''}</small></div>
       </div>
       <div style={{ display: 'grid', gap: 10 }}>
@@ -3136,7 +3156,7 @@ const ARCO = [
   ['missoes', 'Missões', 'c', 'var(--menta)'],
   ['ler', 'O que ler?', 'd', 'var(--amarelo)'],
 ];
-const NAV_ATIVO = { blog: ['blog', 'artigo', 'faq', 'sobre', 'buscar'], eu: ['eu', 'log', 'frequencia', 'avisos', 'perfil', 'timer', 'missoes', 'ler'], clubes: ['clubes', 'ranking'], descobrir: ['descobrir', 'estante'], entrar: ['entrar'] };
+const NAV_ATIVO = { blog: ['blog', 'artigo', 'artigos', 'faq', 'sobre', 'buscar'], eu: ['eu', 'log', 'frequencia', 'avisos', 'perfil', 'timer', 'missoes', 'ler'], clubes: ['clubes', 'ranking'], descobrir: ['descobrir', 'estante'], entrar: ['entrar'] };
 
 
 /* ---------- Blog dentro do app ---------- */
@@ -3164,7 +3184,7 @@ function BlogTopo() {
         <button className="redondo" onClick={() => ir('faq')} aria-label="Perguntas frequentes e ajuda" title="Ajuda"><Icone nome="ajuda" tam={18} /></button>
         <button className="redondo" onClick={() => ir('buscar')} aria-label="Buscar" title="Buscar"><Icone nome="busca" tam={18} /></button>
         <button className="redondo" onClick={sino} aria-label={ativo ? 'Desligar aviso de texto novo' : 'Receber aviso de texto novo'} aria-pressed={ativo} title="Avisar quando sair texto novo" style={ativo ? { background: 'var(--lima)', color: '#303044' } : undefined}><Icone nome="sino" tam={18} /></button>
-        {usuario && <button className="redondo avatar" style={{ background: corDoAvatar(usuario.nome) }} onClick={() => ir('perfil')} aria-label="Configurações">{(usuario.nome || '?').trim()[0]?.toUpperCase()}</button>}
+        {usuario && <button className="redondo avatar" style={{ background: usuario.cor || corDoAvatar(usuario.nome) }} onClick={() => ir('perfil')} aria-label="Configurações">{(usuario.nome || '?').trim()[0]?.toUpperCase()}</button>}
       </div>
     </div>
   );
@@ -3173,28 +3193,36 @@ function BlogTopo() {
 function CartaoArtigo({ a, i, abrir }) {
   return (
     <div className="linha-cartao">
-      <button className="cartao-artigo" style={{ background: CORES_CARTAO_BLOG[i % CORES_CARTAO_BLOG.length] }} onClick={() => abrir(a.slug)}><h2>{a.titulo}</h2></button>
+      <button className="cartao-artigo" style={{ background: CORES_CARTAO_BLOG[i % CORES_CARTAO_BLOG.length] }} onClick={() => abrir(a.slug)}><h2>{a.titulo}</h2>{a.autor && <small className="autor-cartao">{a.autor}</small>}</button>
       <button className="seta" onClick={() => abrir(a.slug)} aria-label={`Ler ${a.titulo}`}><Icone nome="seta" tam={16} /></button>
     </div>
   );
 }
 
+/** Aba Blog: mostra sempre o texto mais recente, direto. A lista completa fica em "Artigos" (pelo card "Ler mais" no fim). */
 function Blog() {
+  const [recente, setRecente] = React.useState(null);
+  const carregar = () => { setRecente(null); chamar('/blog/lista/artigos').then((r) => setRecente(r.ok ? (r.dados.artigos[0]?.slug ?? '') : false)); };
+  React.useEffect(carregar, []);
+  if (recente === null) return <div className="tela"><BlogTopo /><Esqueleto /></div>;
+  if (recente === false) return <div className="tela"><BlogTopo /><ErroCarregar tentar={carregar} /></div>;
+  if (recente === '') return <div className="tela"><BlogTopo /><p className="suave">Os primeiros textos chegam em breve.</p></div>;
+  return <Artigo slug={recente} raiz />;
+}
+
+function ListaArtigos() {
   const { ir } = React.useContext(NavCtx);
   const [lista, setLista] = React.useState(null);
-  React.useEffect(() => { chamar('/blog/lista/artigos').then((r) => setLista(r.ok ? r.dados.artigos : false)); }, []);
-  const abrir = (slug) => ir(`artigo/${slug}`);
+  const carregar = () => { setLista(null); chamar('/blog/lista/artigos').then((r) => setLista(r.ok ? r.dados.artigos : false)); };
+  React.useEffect(carregar, []);
   return (
     <div className="tela">
       <BlogTopo />
-      <div className="pastel" style={{ background: 'var(--lavanda)', color: '#303044' }}>
-        <h1>Reflexões da minha caminhada com Cristo</h1>
-        <p style={{ marginTop: 8, fontSize: '.85rem', fontWeight: 500, opacity: .8 }}>Leitura bíblica, constância e comunidade, no seu ritmo.</p>
-      </div>
+      <h1>Artigos</h1>
       {lista === null && <Esqueleto />}
-      {lista === false && <ErroCarregar tentar={() => { setLista(null); chamar('/blog/lista/artigos').then((r) => setLista(r.ok ? r.dados.artigos : false)); }} />}
+      {lista === false && <ErroCarregar tentar={carregar} />}
       {lista && lista.length === 0 && <p className="suave">Os primeiros textos chegam em breve.</p>}
-      {lista && lista.map((a, i) => <CartaoArtigo key={a.slug} a={a} i={i} abrir={abrir} />)}
+      {lista && lista.map((a, i) => <CartaoArtigo key={a.slug} a={a} i={i} abrir={(slug) => ir(`artigo/${slug}`)} />)}
     </div>
   );
 }
@@ -3203,7 +3231,7 @@ function BotaoVoltar({ aoVoltar, rotulo = 'Voltar', flutuante }) {
   return <button className={`voltar-lima ${flutuante ? 'flutuante' : ''}`} onClick={aoVoltar} aria-label={rotulo}><Icone nome="seta" tam={15} traco={2.8} /><span>{rotulo}</span></button>;
 }
 
-function Artigo({ slug }) {
+function Artigo({ slug, raiz }) {
   const { ir, avisar, usuario } = React.useContext(NavCtx);
   const [a, setA] = React.useState(null);
   const [outros, setOutros] = React.useState([]);
@@ -3212,6 +3240,8 @@ function Artigo({ slug }) {
   const [coment, setComent] = React.useState(null);
   const [texto, setTexto] = React.useState('');
   const [erro, setErro] = React.useState('');
+  const [pos, setPos] = React.useState(0);
+  const trilho = React.useRef(null);
   const link = `${location.origin}/#artigo/${slug}`;
   const carregarComentarios = React.useCallback(async () => {
     if (usuario) {
@@ -3223,7 +3253,7 @@ function Artigo({ slug }) {
     }
   }, [slug, usuario]);
   React.useEffect(() => {
-    setA(null); setComent(null);
+    setA(null); setComent(null); setPos(0);
     chamar(`/blog/lista/artigos/${slug}`).then((r) => setA(r.ok ? r.dados : false));
     chamar('/blog/lista/artigos').then((r) => r.ok && setOutros(r.dados.artigos));
     if (usuario) chamar(`/blog/${slug}/curtida`).then((r) => r.ok && setCurti(r.dados.curti));
@@ -3257,20 +3287,39 @@ function Artigo({ slug }) {
   const botaoIcone = (nome, rotulo, acao, ativo) => (
     <button key={nome} className="icone-acao" onClick={acao} aria-label={rotulo} title={rotulo} aria-pressed={ativo} style={ativo ? { background: '#f6cbd9', color: '#303044' } : undefined}><Icone nome={nome} tam={16} /></button>
   );
-  if (a === false) return <div className="tela"><BlogTopo /><p>Não encontramos este texto.</p><BotaoVoltar aoVoltar={() => ir('blog')} rotulo="Blog" /></div>;
+  if (a === false) return <div className="tela"><BlogTopo /><p>Não encontramos este texto.</p><BotaoVoltar aoVoltar={() => ir('artigos')} rotulo="Artigos" /></div>;
   if (!a) return <div className="tela"><BlogTopo /><Esqueleto /></div>;
   const proximos = (() => {
     const i = outros.findIndex((x) => x.slug === slug);
-    const resto = i < 0 ? outros.filter((x) => x.slug !== slug) : [...outros.slice(i + 1), ...outros.slice(0, i)];
-    return resto.slice(0, 2);
+    return i < 0 ? outros.filter((x) => x.slug !== slug) : outros.slice(i + 1);
   })();
+  // Cards seguintes e, por último, o card "Ler mais", que leva à lista completa de artigos.
+  const itensMais = [...proximos.slice(0, 2).map((x) => ({ slug: x.slug, titulo: x.titulo })), { lista: true, titulo: 'Ler mais' }];
+  const irPara = (k) => {
+    const n = Math.max(0, Math.min(itensMais.length - 1, k));
+    setPos(n);
+    const t = trilho.current;
+    if (t) t.scrollTo({ left: n * t.clientWidth, behavior: 'smooth' });
+  };
+  const abrirItem = (x) => (x.lista ? ir('artigos') : ir(`artigo/${x.slug}`));
+  function segurarCitacao(e) {
+    const q = e.target.closest?.('aside.destaque');
+    if (!q) return;
+    clearTimeout(window.__quoteT);
+    window.__quoteT = setTimeout(async () => {
+      const texto = `“${q.textContent.trim()}” — ${a.autor || 'Eu escrevi'}`;
+      if (navigator.share) { try { await navigator.share({ title: a.titulo, text: texto, url: link }); return; } catch { /* cancelou */ } }
+      try { await navigator.clipboard.writeText(`${texto}\n${link}`); mostrar('Citação copiada!'); } catch { window.prompt('Copie a citação:', texto); }
+    }, 550);
+  }
+  function soltarCitacao() { clearTimeout(window.__quoteT); }
   return (
     <div className="tela artigo" style={a.cor ? { '--acento': a.cor } : undefined}>
       <BlogTopo />
-      <div><BotaoVoltar aoVoltar={() => ir('blog')} rotulo="Blog" /></div>
+      {!raiz && <div><BotaoVoltar aoVoltar={() => ir('artigos')} rotulo="Artigos" /></div>}
       <h1 className="titulo-artigo">{a.titulo}</h1>
-      {a.autor && <p className="autoria">Por {a.autor}</p>}
-      <div className="texto" dangerouslySetInnerHTML={{ __html: a.html }} />
+      <div className="texto" onPointerDown={segurarCitacao} onPointerUp={soltarCitacao} onPointerLeave={soltarCitacao} onPointerCancel={soltarCitacao} onContextMenu={(e) => { if (e.target.closest?.('aside.destaque')) e.preventDefault(); }} dangerouslySetInnerHTML={{ __html: a.html }} />
+      {a.autor && <p className="assinatura">Eu {a.autor}, escrevi.</p>}
       <div className="acoes-artigo">
         {dica && <span className="dica-acao" role="status">{dica}</span>}
         {botaoIcone('coracao', curti ? 'Descurtir' : 'Curtir', curtir, curti)}
@@ -3282,14 +3331,14 @@ function Artigo({ slug }) {
         <section className="ler-mais">
           <h3><span>Ler mais</span></h3>
           <div className="trilho-caixa">
-            <div className="trilho">
-              {proximos.map((x, i) => (
-                <div key={x.slug} className="linha-cartao" style={{ flex: '0 0 100%' }}>
-                  <button className="cartao-artigo" style={{ background: CORES_CARTAO_BLOG[(i + 2) % CORES_CARTAO_BLOG.length] }} onClick={() => ir(`artigo/${x.slug}`)}><h2>{x.titulo}</h2></button>
+            <div className="trilho" ref={trilho} onScroll={(e) => setPos(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+              {itensMais.map((x, i) => (
+                <div key={x.slug || 'lista'} className="linha-cartao" style={{ flex: '0 0 100%' }}>
+                  <button className="cartao-artigo" style={{ background: CORES_CARTAO_BLOG[(i + 2) % CORES_CARTAO_BLOG.length] }} onClick={() => abrirItem(x)}><h2>{x.titulo}</h2></button>
                 </div>
               ))}
             </div>
-            <button className="seta" aria-label={proximos.length > 1 ? 'Ver o próximo texto' : `Ler ${proximos[0].titulo}`} onClick={(e) => (proximos.length > 1 ? e.currentTarget.previousSibling.scrollBy({ left: 300, behavior: 'smooth' }) : ir(`artigo/${proximos[0].slug}`))}><Icone nome="seta" tam={16} /></button>
+            <button className="seta" aria-label={pos >= itensMais.length - 1 ? 'Ver todos os artigos' : 'Ver o próximo texto'} onClick={() => (pos >= itensMais.length - 1 ? ir('artigos') : irPara(pos + 1))}><Icone nome="seta" tam={16} /></button>
           </div>
         </section>
       )}
@@ -3417,6 +3466,7 @@ function TelasBlog({ base, param }) {
   return (
     <>
       {base === 'blog' && <Blog />}
+      {base === 'artigos' && <ListaArtigos />}
       {base === 'artigo' && <Artigo slug={param} />}
       {base === 'buscar' && <BuscaApp />}
       {base === 'faq' && <TelaEmbutida caminho="/faq/" titulo="Perguntas frequentes e Ajuda" />}
@@ -3465,7 +3515,7 @@ function Menus({ tela, ir, logado }) {
   );
 }
 
-const TELAS_BLOG = ['blog', 'artigo', 'faq', 'sobre', 'buscar'];
+const TELAS_BLOG = ['blog', 'artigo', 'artigos', 'faq', 'sobre', 'buscar'];
 const TELAS_MEMBRO = [...TELAS_BLOG, 'eu', 'ranking', 'frequencia', 'log', 'clubes', 'descobrir', 'estante', 'timer', 'missoes', 'ler', 'avisos', 'perfil'];
 const abaDoLink = (l) => (l.startsWith('/blog/') ? `artigo/${l.slice(6)}` : l.startsWith('/clubes') ? 'clubes' : l.startsWith('/descobrir') ? 'descobrir' : l.startsWith('/estante') ? 'estante' : l.startsWith('/missoes') ? 'missoes' : l.startsWith('/ferramentas') ? 'ler' : l.startsWith('/admin') ? 'perfil' : 'eu');
 
