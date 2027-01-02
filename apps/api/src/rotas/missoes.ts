@@ -26,11 +26,11 @@ missoes.post('/sortear', async (c) => {
   const u = c.get('usuario');
   if (!permitir(`missao-sortear:${u.id}`, 60, 60_000)) return c.json({ erro: 'Calma, um instante.' }, 429);
   const corpo = z.object({ excluir: z.number().int().positive().nullable().optional() }).safeParse(await c.req.json().catch(() => ({})));
-  const [r] = await getPool().query<RowDataPacket[]>('SELECT id, texto FROM missions WHERE ativa = 1');
-  const escolhida = sortear(r.map((x) => ({ id: Number(x.id), texto: x.texto as string })), corpo.success ? (corpo.data.excluir ?? null) : null);
+  const [r] = await getPool().query<RowDataPacket[]>('SELECT id, texto, categoria FROM missions WHERE ativa = 1');
+  const escolhida = sortear(r.map((x) => ({ id: Number(x.id), texto: x.texto as string, categoria: x.categoria as CategoriaMissao })), corpo.success ? (corpo.data.excluir ?? null) : null);
   if (!escolhida) return c.json({ erro: 'Ainda não há propostas.' }, 404);
-  // A categoria não é mostrada na proposta: ela só aparece ao concluir.
-  return c.json({ proposta: escolhida });
+  // A categoria aparece, bem discreta, no canto da proposta.
+  return c.json({ proposta: { ...escolhida, rotuloCategoria: ROTULO_CATEGORIA[(escolhida as { categoria: CategoriaMissao }).categoria] } });
 });
 
 missoes.post('/aceitar', async (c) => {

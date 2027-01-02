@@ -378,48 +378,6 @@ function CartaoClube({ c, i, abrir, extra, children }) {
   );
 }
 
-function ClubeAno() {
-  const { avisar } = React.useContext(NavCtx);
-  const [d, setD] = React.useState(null);
-  const carregar = React.useCallback(async () => {
-    const r = await chamar('/clubes/biblia-em-1-ano');
-    if (r.ok) setD(r.dados);
-  }, []);
-  React.useEffect(() => { carregar(); }, [carregar]);
-  async function alternar() {
-    await chamar('/clubes/biblia-em-1-ano/participar', { method: d.participando ? 'DELETE' : 'POST' });
-    avisar(d.participando ? 'Você saiu do clube.' : 'Bem-vinda ao clube!');
-    carregar();
-  }
-  if (!d) return null;
-  return (
-    <div className="pastel g" style={{ background: 'var(--amarelo)' }}>
-      <span className="pilula">Clube oficial · {d.ano}</span>
-      <div style={{ fontSize: '1.25rem', fontWeight: 800, marginTop: 8 }}>A Bíblia em 1 ano</div>
-      <div style={{ fontSize: '.75rem', fontWeight: 500, opacity: .8, margin: '4px 0 12px' }}>Só contam capítulos lidos em {d.ano}. Sem metas diárias: é só acompanhamento.</div>
-      {d.participando && d.meu && (
-        <>
-          <div style={{ background: 'rgba(255,255,255,.6)', height: 12, borderRadius: 6 }}><div style={{ background: '#303044', height: 12, borderRadius: 6, width: `${d.meu.percentual}%` }} /></div>
-          <div style={{ fontSize: '.75rem', fontWeight: 700, margin: '6px 0 10px' }}>
-            {d.meu.percentual}% · {d.meu.lidos} de {d.meu.total} capítulos (trilha de {d.meu.trilha} livros){d.meu.concluiuEm && <> · Concluiu em {brDeIso(d.meu.concluiuEm)}</>}
-          </div>
-        </>
-      )}
-      {d.ranking.length > 0 && (
-        <div style={{ background: '#fff', borderRadius: 18, padding: 12, marginBottom: 10 }}>
-          {d.ranking.slice(0, 5).map((x) => (
-            <div key={x.username} className="linha-entre" style={{ fontSize: '.75rem', fontWeight: x.eu ? 800 : 700, padding: '3px 0' }}>
-              <span>{x.posicao}º {x.nome}{x.eu ? ' (Você)' : ''}</span><span>{x.percentual}%{x.concluiuEm ? ' ✓' : ''}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      {d.ranking.length === 0 && <div style={{ fontSize: '.75rem', opacity: .8, marginBottom: 10 }}>Ninguém registrou capítulos ainda.</div>}
-      <button className="escuro" style={{ padding: '10px 18px' }} onClick={alternar}>{d.participando ? 'Sair do clube' : 'Participar'}</button>
-    </div>
-  );
-}
-
 function CalendarioPeriodo({ inicio, fim, definir }) {
   const hoje = hojeIso();
   const [ref, setRef] = React.useState(() => { const [a, m] = hoje.split('-'); return { a: Number(a), m: Number(m) }; });
@@ -452,19 +410,20 @@ function CalendarioPeriodo({ inicio, fim, definir }) {
 
 function CriarClube({ usuario, aoCriar, voltar }) {
   const [livros, setLivros] = React.useState([]);
-  const [f, setF] = React.useState({ nome: '', descricao: '', privacidade: 'privado', tipo: 'frequencia', inicio: '', fim: '', livro: '', dias: '14', lista: usuario.lista, cor: COR_CLUBE[0] });
+  const [f, setF] = React.useState({ nome: '', descricao: '', privacidade: 'privado', tipo: 'frequencia', inicio: '', fim: '', livro: '', dias: '14', lista: usuario.lista, cor: COR_CLUBE[0], extras: [] });
+  const [dica, setDica] = React.useState(false);
   const [calAberto, setCalAberto] = React.useState(false);
   const [msg, setMsg] = React.useState('');
   React.useEffect(() => {
     chamar('/biblia/livros?lista=' + f.lista).then((r) => {
-      if (r.ok) { setLivros(r.dados.livros); setF((x) => ({ ...x, livro: String(r.dados.livros[0]?.id ?? '') })); }
+      if (r.ok) { setLivros(r.dados.livros); setF((x) => ({ ...x, livro: String(r.dados.livros[0]?.id ?? ''), extras: [] })); }
     });
   }, [f.lista]);
   const mudar = (k) => (e) => setF({ ...f, [k]: e.target.value });
   async function criar() {
     setMsg('');
     const body = { nome: f.nome, descricao: f.descricao, privacidade: f.privacidade, tipo: f.tipo, cor: f.cor };
-    if (f.tipo === 'frequencia') { body.inicio = f.inicio; body.fim = f.fim; } else { body.livro = Number(f.livro); body.dias = Number(f.dias); body.lista = f.lista; }
+    if (f.tipo === 'frequencia') { body.inicio = f.inicio; body.fim = f.fim; } else { body.livros = [Number(f.livro), ...f.extras.map(Number)].filter(Boolean); body.dias = Number(f.dias); body.lista = f.lista; }
     const r = await chamar('/clubes', { method: 'POST', body });
     if (!r.ok) return setMsg(r.dados.erro || 'Não foi possível criar.');
     aoCriar(r.dados.id);
@@ -492,7 +451,25 @@ function CriarClube({ usuario, aoCriar, voltar }) {
       ) : (
         <>
           <select value={f.lista} onChange={mudar('lista')}><option value="protestante">Lista protestante (66 livros)</option><option value="catolica">Lista católica (73 livros)</option></select>
-          <select value={f.livro} onChange={mudar('livro')}>{livros.map((l) => <option key={l.id} value={l.id}>{l.nome} ({l.capitulos})</option>)}</select>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }}>
+              <select value={f.livro} onChange={mudar('livro')} style={{ margin: 0 }}>{livros.map((l) => <option key={l.id} value={l.id}>{l.nome} ({l.capitulos})</option>)}</select>
+              {f.extras.length < 3 && (
+                <>
+                  <button type="button" aria-label="Adicionar mais livros" onMouseEnter={() => setDica(true)} onMouseLeave={() => setDica(false)} onFocus={() => setDica(true)} onBlur={() => setDica(false)}
+                    onClick={() => setF({ ...f, extras: [...f.extras, String(livros.find((l) => ![f.livro, ...f.extras].includes(String(l.id)))?.id ?? '')] })}
+                    style={{ flex: 'none', width: 30, height: 30, borderRadius: '50%', background: 'var(--leve)', color: 'var(--suave)', padding: 0, fontSize: 16, lineHeight: 1 }}>+</button>
+                  {dica && <span role="tooltip" style={{ position: 'absolute', right: 0, top: -30, background: '#303044', color: '#fff', fontSize: 11, padding: '4px 10px', borderRadius: 10, whiteSpace: 'nowrap' }}>Adicionar mais livros</span>}
+                </>
+              )}
+            </div>
+            {f.extras.map((ex, i) => (
+              <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <select value={ex} onChange={(e) => setF({ ...f, extras: f.extras.map((x, k) => (k === i ? e.target.value : x)) })} style={{ margin: 0 }}>{livros.map((l) => <option key={l.id} value={l.id}>{l.nome} ({l.capitulos})</option>)}</select>
+                <button type="button" aria-label="Tirar este livro" onClick={() => setF({ ...f, extras: f.extras.filter((_, k) => k !== i) })} style={{ flex: 'none', width: 30, height: 30, borderRadius: '50%', background: 'var(--leve)', color: 'var(--suave)', padding: 0 }}>−</button>
+              </div>
+            ))}
+          </div>
           <label>Duração (dias)<input value={f.dias} inputMode="numeric" onChange={mudar('dias')} /></label>
         </>
       )}
@@ -527,26 +504,23 @@ function Participantes({ id, papel, aoMudar }) {
   }
   const rotulo = { admin: ' (Admin)', coadmin: ' (Co-admin)', membro: '' };
   const podeRemover = (m) => m.username !== usuario?.username && (usuario?.papel === 'admin' || (papel === 'admin' && m.papel !== 'admin') || (papel === 'coadmin' && m.papel === 'membro'));
+  const mini = { padding: '5px 10px', fontSize: 11, fontWeight: 700, borderRadius: 999, background: 'var(--leve)', color: 'var(--tinta)', whiteSpace: 'nowrap' };
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       {msg && <p className="erro">{msg}</p>}
       {lista.map((m) => (
-        <div key={m.id} className="cartao" style={{ borderRadius: 16, padding: 14 }}>
-          <div style={{ fontSize: '.85rem', fontWeight: 700 }}>{m.nome}{m.username === usuario?.username ? ' (Você)' : rotulo[m.papel]} <small>@{m.username}</small></div>
-          {(papel === 'admin' && m.papel !== 'admin') || podeRemover(m) ? (
-            <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {papel === 'admin' && m.papel === 'membro' && <button onClick={() => acao(`/clubes/${id}/coadmins/${m.id}`, 'POST')}>Nomear co-admin</button>}
-              {papel === 'admin' && m.papel === 'coadmin' && <button onClick={() => acao(`/clubes/${id}/coadmins/${m.id}`, 'DELETE')}>Tirar co-admin</button>}
-              {podeRemover(m) && <button onClick={() => acao(`/clubes/${id}/membros/${m.id}`, 'DELETE', `Remover ${m.nome} do clube?`)}>Remover</button>}
-            </div>
-          ) : null}
+        <div key={m.id} className="cartao linha-entre" style={{ borderRadius: 16, padding: '12px 14px', gap: 8 }}>
+          <div style={{ fontSize: '.82rem', fontWeight: 700, minWidth: 0 }}>{m.nome}{m.username === usuario?.username ? ' (Você)' : rotulo[m.papel]}<small style={{ display: 'block' }}>@{m.username}</small></div>
+          <div style={{ display: 'flex', gap: 6, flex: 'none' }}>
+            {papel === 'admin' && m.papel === 'membro' && <button style={mini} onClick={() => acao(`/clubes/${id}/coadmins/${m.id}`, 'POST')}>Nomear co-admin</button>}
+            {papel === 'admin' && m.papel === 'coadmin' && <button style={mini} onClick={() => acao(`/clubes/${id}/coadmins/${m.id}`, 'DELETE')}>Tirar co-admin</button>}
+            {podeRemover(m) && <button style={mini} onClick={() => acao(`/clubes/${id}/membros/${m.id}`, 'DELETE', `Remover ${m.nome} do clube?`)}>Remover</button>}
+          </div>
         </div>
       ))}
     </div>
   );
 }
-
-const CARTOES_MURAL = ['var(--lavanda)', 'var(--menta)', 'var(--amarelo)', '#f6cbd9', '#d3dffa'];
 
 function Mural({ id }) {
   const [posts, setPosts] = React.useState(null);
@@ -611,6 +585,9 @@ function Mural({ id }) {
     </div>
   );
 }
+
+/** Marcos, João e Mateus */
+const listaEPontuada = (nomes) => (nomes.length <= 1 ? nomes.join('') : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`);
 
 function DetalheClube({ id, voltar }) {
   const { avisar } = React.useContext(NavCtx);
@@ -677,9 +654,10 @@ function DetalheClube({ id, voltar }) {
       {d.meuPapel && aba === 'ranking' && ranking}
       {d.meuPapel && aba === 'mural' && <Mural id={id} />}
       {d.meuPapel && aba === 'pessoas' && (
-        <div style={{ display: 'grid', gap: 10 }}>
+        <div style={{ display: 'grid', gap: 10, minHeight: 460, alignContent: 'start' }}>
           <div className="cartao" style={{ borderRadius: 16, padding: 14 }}>
             <div className="linha-entre"><small style={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em' }}>Descrição do clube</small>{gestor && <button className="redondo" style={{ width: 28, height: 28 }} onClick={() => setEditando(!editando)} aria-label="Editar descrição"><Icone nome="lapis" tam={13} /></button>}</div>
+            {c.livros?.length > 0 && <p style={{ fontSize: '.75rem', fontWeight: 700, margin: '8px 0 0' }}>{c.livros.length === 1 ? 'Livro' : 'Leitura'}: {listaEPontuada(c.livros.map((l) => l.nome))}</p>}
             {!editando ? <p style={{ fontSize: '.75rem', fontWeight: 500, margin: '6px 0 0' }}>{c.descricao || 'Sem descrição ainda.'}</p> : (
               <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><input value={desc} maxLength={500} onChange={(e) => setDesc(e.target.value)} style={{ margin: 0, padding: '8px 12px', fontSize: 12 }} /><button className="sobre" style={{ background: 'var(--lima)' }} onClick={salvarDesc}>Salvar</button></div>
             )}
@@ -710,14 +688,63 @@ function DetalheClube({ id, voltar }) {
           )}
           <Participantes id={id} papel={d.meuPapel} aoMudar={carregar} />
           {d.meuPapel === 'admin' && c.status === 'ativo' && (
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => acao(`/clubes/${id}/prorrogar`)}>Prorrogar +1 semana</button>
-              <button onClick={() => confirm('Excluir o clube para todos?') && acao(`/clubes/${id}`, 'DELETE').then(voltar)}>Excluir clube</button>
+            <div style={{ display: 'flex', gap: 10, marginTop: 36 }}>
+              <button style={{ flex: 1, background: '#fff1bd', color: '#6b5200', borderRadius: 16, padding: 12, fontWeight: 700 }} onClick={() => acao(`/clubes/${id}/prorrogar`)}>Prorrogar +1 semana</button>
+              <button style={{ flex: 1, background: '#ffe0dd', color: '#9a2f26', borderRadius: 16, padding: 12, fontWeight: 700 }} onClick={() => confirm('Excluir o clube para todos?') && acao(`/clubes/${id}`, 'DELETE').then(voltar)}>Excluir clube</button>
             </div>
           )}
           {c.status === 'ativo' && <button className="perigo" style={{ marginTop: 6 }} onClick={() => confirm('Sair do clube?') && acao(`/clubes/${id}/sair`, 'DELETE').then(() => { avisar(`Você saiu do clube ${c.nome}`); voltar(); })}>Sair do clube</button>}
         </div>
       )}
+    </div>
+  );
+}
+
+function DetalheClubeAno({ voltar }) {
+  const { avisar } = React.useContext(NavCtx);
+  const [d, setD] = React.useState(null);
+  const [aba, setAba] = React.useState('ranking');
+  const carregar = React.useCallback(async () => { const r = await chamar('/clubes/biblia-em-1-ano'); setD(r.ok ? r.dados : false); }, []);
+  React.useEffect(() => { carregar(); }, [carregar]);
+  if (d === null) return <div className="tela"><Esqueleto /></div>;
+  if (d === false) return <div className="tela"><Cab titulo="A Bíblia em Um ano" voltar={voltar} /><ErroCarregar tentar={carregar} /></div>;
+  async function alternar() {
+    if (d.participando && !window.confirm('Sair do clube? Seu progresso continua salvo se voltar.')) return;
+    await chamar('/clubes/biblia-em-1-ano/participar', { method: d.participando ? 'DELETE' : 'POST' });
+    avisar(d.participando ? 'Você saiu do clube.' : 'Bem-vinda ao clube!');
+    carregar();
+  }
+  return (
+    <div className="tela">
+      <Cab titulo="A Bíblia em Um ano" voltar={voltar} subtitulo={<><small style={{ display: 'block', fontWeight: 700 }}>Clube oficial · {d.ano}</small><small style={{ display: 'block' }}>Só contam capítulos lidos em {d.ano}. Sem metas diárias: é só acompanhamento.</small></>} />
+      {d.participando && d.meu && (
+        <div className="pastel c-amarelo">
+          <div style={{ fontSize: '.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em', opacity: .7 }}>Meu progresso</div>
+          <div style={{ background: 'rgba(255,255,255,.6)', height: 14, borderRadius: 7, margin: '10px 0' }}><div style={{ background: 'var(--turquesa)', height: 14, borderRadius: 7, width: `${d.meu.percentual}%` }} /></div>
+          <div style={{ fontSize: '.8rem', fontWeight: 700 }}>{d.meu.percentual}% · {d.meu.lidos} de {d.meu.total} capítulos (trilha de {d.meu.trilha} livros){d.meu.concluiuEm && <> · Concluiu em {brDeIso(d.meu.concluiuEm)}</>}</div>
+        </div>
+      )}
+      <div className="pill-grupo" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+        {[['ranking', 'Ranking'], ['pessoas', 'Participantes']].map(([k, n]) => <button key={k} className={aba === k ? 'sel' : ''} onClick={() => setAba(k)}>{n}</button>)}
+      </div>
+      {aba === 'ranking' && (
+        <div style={{ display: 'grid', gap: 10 }}>
+          {d.ranking.map((x) => (
+            <div key={x.username} className="linha-entre" style={{ borderRadius: 16, padding: 14, background: x.eu ? 'var(--lavanda)' : 'var(--cartao)', border: '1px solid var(--linha)', color: x.eu ? '#303044' : 'var(--tinta)' }}>
+              <span style={{ fontSize: '.85rem', fontWeight: 700 }}>{x.posicao}º {x.nome}{x.eu ? ' (Você)' : ''}{x.concluiuEm && <small style={{ display: 'block', color: 'inherit', opacity: .7 }}>Concluiu em {brDeIso(x.concluiuEm)}</small>}</span>
+              <span style={{ fontSize: '.75rem', fontWeight: 800, padding: '4px 10px', borderRadius: 999, background: 'rgba(255,255,255,.7)', color: '#303044' }}>{x.percentual}%</span>
+            </div>
+          ))}
+          {d.ranking.length === 0 && <p className="suave" style={{ textAlign: 'center' }}>Ninguém registrou capítulos ainda.</p>}
+        </div>
+      )}
+      {aba === 'pessoas' && (
+        <div style={{ display: 'grid', gap: 8 }}>
+          {d.ranking.map((x) => <div key={x.username} className="cartao" style={{ borderRadius: 16, padding: 14, fontSize: '.85rem', fontWeight: 700 }}>{x.nome}{x.eu ? ' (Você)' : ''} <small>@{x.username}</small></div>)}
+          <small style={{ textAlign: 'center' }}>{d.participantes} participante{d.participantes === 1 ? '' : 's'}</small>
+        </div>
+      )}
+      <button className={d.participando ? 'perigo' : 'lima'} style={{ marginTop: 6 }} onClick={alternar}>{d.participando ? 'Sair do clube' : 'Participar do clube'}</button>
     </div>
   );
 }
@@ -732,28 +759,36 @@ function Clubes() {
   const [criando, setCriando] = React.useState(false);
   const [codigo, setCodigo] = React.useState(new URLSearchParams(location.search).get('clube') || '');
   const [msg, setMsg] = React.useState('');
-  const [modo, setModo] = React.useState(() => { try { return localStorage.getItem('clubesModo') || 'compacto'; } catch { return 'compacto'; } });
+  const [modo, setModo] = React.useState(() => { try { const m = localStorage.getItem('clubesModo'); return ['compacto', 'carrossel', 'desempenho'].includes(m) ? m : 'compacto'; } catch { return 'compacto'; } });
   const [menu, setMenu] = React.useState(false);
   const [idx, setIdx] = React.useState(0);
   const [expandido, setExpandido] = React.useState(null);
   const [rankings, setRankings] = React.useState({});
   const [resumo, setResumo] = React.useState(null);
+  const [globais, setGlobais] = React.useState({});
+  const [biblia, setBiblia] = React.useState(null);
+  const [story, setStory] = React.useState(null);
+  const toque = React.useRef(0);
   const carregar = React.useCallback(async () => {
-    const [a, b, c] = await Promise.all([chamar('/clubes/meus'), chamar('/clubes/descobrir'), chamar('/clubes/convites-recebidos')]);
+    const [a, b, c, d] = await Promise.all([chamar('/clubes/meus'), chamar('/clubes/descobrir'), chamar('/clubes/convites-recebidos'), chamar('/clubes/biblia-em-1-ano')]);
     if (a.ok) setMeus(a.dados);
     if (b.ok) setDescobrir(b.dados.clubes);
     if (c.ok) setConvites(c.dados.convites);
+    if (d.ok) setBiblia(d.dados);
   }, []);
   React.useEffect(() => { carregar(); }, [carregar]);
   React.useEffect(() => {
     if (!meus || modo === 'compacto') return;
     meus.ativos.forEach(async (c) => { const r = await chamar('/clubes/' + c.id); if (r.ok) setRankings((x) => ({ ...x, [c.id]: r.dados })); });
-    chamar('/leituras/resumo').then((r) => r.ok && setResumo(r.dados));
+    if (modo === 'desempenho') {
+      chamar('/leituras/resumo').then((r) => r.ok && setResumo(r.dados));
+      ['frequencia', 'livros'].forEach((t) => chamar(`/rankings/${t}?periodo=semana`).then((r) => r.ok && setGlobais((x) => ({ ...x, [t]: r.dados }))));
+    }
   }, [meus, modo]);
   React.useEffect(() => {
     function ao(e) {
-      const m = String(e.detail).match(/^\/clubes\/(\d+)$/);
-      if (m) setAberto(Number(m[1]));
+      const m = String(e.detail).match(/^\/clubes\/(\d+|ano)$/);
+      if (m) setAberto(m[1] === 'ano' ? 'ano' : Number(m[1]));
       else if (String(e.detail).startsWith('/clubes')) setAberto(null);
       else return;
       carregar();
@@ -761,8 +796,9 @@ function Clubes() {
     window.addEventListener('abrir-link', ao);
     return () => window.removeEventListener('abrir-link', ao);
   }, [carregar]);
-  const trocarModo = (m) => { setModo(m); setMenu(false); try { localStorage.setItem('clubesModo', m); } catch { /* sem armazenamento */ } };
+  const trocarModo = (m) => { setModo(m); setMenu(false); setIdx(0); try { localStorage.setItem('clubesModo', m); } catch { /* sem armazenamento */ } };
 
+  if (aberto === 'ano') return <DetalheClubeAno voltar={() => { setAberto(null); carregar(); }} />;
   if (aberto) return <DetalheClube id={aberto} voltar={() => { setAberto(null); carregar(); }} />;
   if (criando) return <CriarClube usuario={usuario} voltar={() => setCriando(false)} aoCriar={(id) => { setCriando(false); setAberto(id); carregar(); }} />;
 
@@ -779,9 +815,28 @@ function Clubes() {
     avisar(r.ok ? 'Solicitação enviada ao admin!' : r.dados.erro || 'Erro.');
     setExpandido(null);
   }
-  const ativos = meus?.ativos || [];
+
+  // O clube oficial é um cartão como os outros, sempre o primeiro da lista.
+  const itemBiblia = biblia && {
+    id: 'ano', nome: 'A Bíblia em Um ano', tipo: 'livros', privacidade: 'publico', cor: '#ffe49a', inicio: `${biblia.ano}-01-01`, fim: `${biblia.ano}-12-31`,
+    descricao: `Só contam capítulos lidos em ${biblia.ano}.`, membros: biblia.participantes, iniciais: biblia.ranking.slice(0, 3).map((x) => x.nome[0]),
+    ranking: biblia.ranking.map((x) => ({ posicao: x.posicao, nome: x.nome, username: x.username, valor: x.percentual, eu: x.eu })), unidade: '%',
+  };
+  const ativos = [...(itemBiblia ? [itemBiblia] : []), ...(meus?.ativos || []).map((c) => ({ ...c, ranking: rankings[c.id]?.ranking, unidade: c.tipo === 'frequencia' ? 'dias' : 'cap.' }))];
   const atual = ativos.length ? ativos[idx % ativos.length] : null;
-  const rk = atual && rankings[atual.id];
+  const passar = (d) => setIdx((i) => (i + d + ativos.length) % ativos.length);
+  const posicaoDe = (c) => c.ranking?.find((x) => x.eu)?.posicao;
+
+  const linhasDesempenho = [
+    ...ativos.map((c) => ({ nome: c.nome, pos: posicaoDe(c), abrir: () => setAberto(c.id) })),
+    { nome: 'Ranking global de Frequência', pos: globais.frequencia?.minhaPosicao?.posicao ?? globais.frequencia?.podio?.find((x) => x.eu)?.posicao },
+    { nome: 'Ranking global de Livros', pos: globais.livros?.minhaPosicao?.posicao ?? globais.livros?.podio?.find((x) => x.eu)?.posicao },
+  ];
+  const compartilharDesempenho = () => setStory([
+    { tipo: 'titulo', texto: 'Meu desempenho' },
+    { tipo: 'lista', itens: linhasDesempenho.filter((l) => l.pos).map((l) => ({ rotulo: l.nome, valor: `${l.pos}º lugar`, eu: false })) },
+  ]);
+
   return (
     <div className="tela">
       <TopBar />
@@ -790,7 +845,7 @@ function Clubes() {
         <button className="redondo sobre" style={{ background: 'var(--lavanda)' }} onClick={() => setMenu(!menu)} aria-label="Modo de visualização"><Icone nome="olho" tam={18} /></button>
         {menu && (
           <div style={{ position: 'absolute', right: 0, top: 44, zIndex: 30, display: 'flex', gap: 4, padding: 6, borderRadius: 16, background: 'var(--cartao)', border: '1px solid var(--linha)', boxShadow: '0 20px 25px -5px rgba(0,0,0,.14)' }}>
-            {[['compacto', '☰'], ['carrossel', '▭'], ['painel', '⊞']].map(([k, s]) => <button key={k} aria-label={k} onClick={() => trocarModo(k)} style={{ width: 40, height: 40, borderRadius: 12, background: modo === k ? 'var(--lima)' : 'transparent', color: '#303044', padding: 0, fontSize: '1rem' }}>{s}</button>)}
+            {[['compacto', '☰', 'Cartões'], ['carrossel', '▭', 'Um clube por vez'], ['desempenho', '⊞', 'Desempenho']].map(([k, s, t]) => <button key={k} aria-label={t} title={t} onClick={() => trocarModo(k)} style={{ width: 40, height: 40, borderRadius: 12, background: modo === k ? 'var(--lima)' : 'transparent', color: modo === k ? '#303044' : 'var(--tinta)', padding: 0, fontSize: '1rem' }}>{s}</button>)}
           </div>
         )}
       </div>
@@ -799,60 +854,60 @@ function Clubes() {
         <div key={i.id} className="pastel c-lavanda"><div style={{ fontWeight: 800, marginBottom: 8 }}>Convite para "{i.nome}"</div><button className="escuro" onClick={() => responder(i.id, true)}>Aceitar</button> <button onClick={() => responder(i.id, false)}>Recusar</button></div>
       ))}
 
-      <ClubeAno />
-
       {meus === null && <><div className="esqueleto" style={{ height: 120 }} /><div className="esqueleto" style={{ height: 120 }} /></>}
-      {meus && ativos.length === 0 && <p className="suave" style={{ textAlign: 'center' }}>Você ainda não participa de nenhum clube. 🫧</p>}
 
       {modo === 'compacto' && ativos.map((c, i) => <CartaoClube key={c.id} c={c} i={i} abrir={() => setAberto(c.id)} />)}
 
       {modo === 'carrossel' && atual && (
         <div style={{ display: 'grid', gap: 12 }}>
-          <div className="pastel g" style={{ background: atual.cor || COR_CLUBE[idx % ativos.length % 6], position: 'relative', cursor: 'pointer', boxShadow: '0 18px 38px -18px rgba(48,48,68,.22)' }} onClick={() => setAberto(atual.id)}>
-            <button className="redondo" style={{ position: 'absolute', left: 8, top: '50%', background: 'rgba(255,255,255,.6)', color: '#303044' }} onClick={(e) => { e.stopPropagation(); setIdx((idx + ativos.length - 1) % ativos.length); }}>‹</button>
-            <button className="redondo" style={{ position: 'absolute', right: 8, top: '50%', background: 'rgba(255,255,255,.6)', color: '#303044' }} onClick={(e) => { e.stopPropagation(); setIdx((idx + 1) % ativos.length); }}>›</button>
+          <div className="pastel g" style={{ background: atual.cor || COR_CLUBE[idx % 6], position: 'relative', cursor: 'pointer', boxShadow: '0 22px 40px -16px rgba(48,48,68,.3)', touchAction: 'pan-y' }}
+            onClick={() => setAberto(atual.id)}
+            onTouchStart={(e) => { toque.current = e.touches[0].clientX; }}
+            onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - toque.current; if (Math.abs(dx) > 45) passar(dx < 0 ? 1 : -1); }}>
+            <button aria-label="Clube anterior" onClick={(e) => { e.stopPropagation(); passar(-1); }} style={{ position: 'absolute', left: 4, top: '45%', width: 28, height: 28, borderRadius: '50%', background: 'rgba(255,255,255,.45)', color: 'rgba(48,48,68,.55)', padding: 0, fontSize: 18, lineHeight: 1 }}>‹</button>
+            <button aria-label="Próximo clube" onClick={(e) => { e.stopPropagation(); passar(1); }} style={{ position: 'absolute', right: 4, top: '45%', width: 28, height: 28, borderRadius: '50%', background: 'rgba(255,255,255,.45)', color: 'rgba(48,48,68,.55)', padding: 0, fontSize: 18, lineHeight: 1 }}>›</button>
             <div className="linha-entre" style={{ marginBottom: 12 }}>
               <span className="pilula">{atual.tipo === 'frequencia' ? 'Frequência' : 'Livros'}{duracao(atual) ? ` · ${duracao(atual)}d` : ''}</span>
               <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Icone nome={atual.privacidade === 'privado' ? 'cadeado' : 'globo'} tam={15} /><span className="pilula">{(idx % ativos.length) + 1}/{ativos.length}</span></span>
             </div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{atual.nome}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 16px' }}><PilhaAvatares iniciais={atual.iniciais} /><span style={{ fontSize: '.75rem', fontWeight: 600, opacity: .75 }}>{atual.membros} participantes</span></div>
-            <div style={{ background: '#fff', borderRadius: 22, padding: 16 }}>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800, padding: '0 22px' }}>{atual.nome}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 22px 16px' }}><PilhaAvatares iniciais={atual.iniciais} /><span style={{ fontSize: '.75rem', fontWeight: 600, opacity: .75 }}>{atual.membros} participante{atual.membros === 1 ? '' : 's'}</span></div>
+            <div style={{ background: '#fff', borderRadius: 22, padding: 16, minHeight: 236 }}>
               <div style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.05em', opacity: .6, marginBottom: 8 }}>Ranking em destaque</div>
-              {(rk?.ranking || []).slice(0, 5).map((x, i) => (
-                <div key={x.username} className="linha-entre" style={{ fontSize: '.75rem', fontWeight: 700, padding: '4px 8px', borderRadius: 12, background: i === 0 ? '#f4f0ff' : 'none' }}>
-                  <span>{x.posicao}º {x.nome}</span><span>{x.valor} {atual.tipo === 'frequencia' ? 'dias' : 'cap.'}</span>
-                </div>
-              ))}
-              {!rk && <div className="esqueleto" style={{ height: 60 }} />}
-              {rk && rk.ranking.length === 0 && <small>Ninguém no ranking ainda.</small>}
+              {[0, 1, 2, 3, 4].map((i) => {
+                const x = atual.ranking?.[i];
+                return (
+                  <div key={i} className="linha-entre" style={{ fontSize: '.78rem', fontWeight: 700, padding: '0 8px', height: 40, borderRadius: 12, background: x?.eu ? '#f4f0ff' : 'none', color: '#303044' }}>
+                    <span>{x ? `${x.posicao}º ${x.nome}` : `${i + 1}º`}</span><span>{x ? `${x.valor}${atual.unidade === '%' ? '%' : ` ${unid(x.valor, atual.unidade)}`}` : ''}</span>
+                  </div>
+                );
+              })}
+              {!atual.ranking && <div className="esqueleto" style={{ height: 4 }} />}
             </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
-            {ativos.map((_, k) => <span key={k} style={{ height: 6, borderRadius: 3, width: k === idx % ativos.length ? 18 : 6, background: k === idx % ativos.length ? '#303044' : 'rgba(48,48,68,.2)', transition: 'all .2s' }} />)}
+            {ativos.map((_, k) => <span key={k} style={{ height: 6, borderRadius: 3, width: k === idx % ativos.length ? 18 : 6, background: k === idx % ativos.length ? 'var(--tinta)' : 'var(--linha-forte)', transition: 'all .2s' }} />)}
           </div>
         </div>
       )}
 
-      {modo === 'painel' && (
+      {modo === 'desempenho' && (
         <div style={{ display: 'grid', gap: 10 }}>
+          <div className="linha-entre"><h3>Desempenho</h3><button className="sobre" style={{ background: 'var(--lavanda)', padding: '6px 14px', fontSize: '.75rem', fontWeight: 800 }} onClick={compartilharDesempenho}>Compartilhar</button></div>
           <div className="grade2">
-            <div className="pastel c-menta"><div className="sub-numero">Frequência geral</div><div className="numero">{resumo ? resumo.diasLidos : '–'} dias</div></div>
+            <div className="pastel c-menta"><div className="sub-numero">Frequência geral</div><div className="numero">{resumo ? `${resumo.diasLidos} ${resumo.diasLidos === 1 ? 'dia' : 'dias'}` : '–'}</div></div>
             <div className="pastel c-lavanda"><div className="sub-numero">Capítulos lidos</div><div className="numero">{resumo ? resumo.capitulosLidos : '–'} cap.</div></div>
           </div>
-          {ativos.map((c) => {
-            const eu = rankings[c.id]?.ranking.find((x) => x.eu);
-            return (
-              <div key={c.id} className="cartao linha-entre" style={{ borderRadius: 16, cursor: 'pointer' }} onClick={() => setAberto(c.id)}>
-                <div><div style={{ fontSize: '.85rem', fontWeight: 800 }}>{c.nome}</div><small>Foco: {c.tipo === 'frequencia' ? 'Frequência' : 'Livro'}</small></div>
-                <span className="sobre" style={{ background: 'var(--lima)', padding: '4px 12px', borderRadius: 999, fontSize: '.75rem', fontWeight: 800 }}>{eu ? `Posição ${eu.posicao}º` : '–'}</span>
-              </div>
-            );
-          })}
+          {linhasDesempenho.map((l) => (
+            <div key={l.nome} className="cartao linha-entre" style={{ borderRadius: 16, cursor: l.abrir ? 'pointer' : 'default' }} onClick={l.abrir}>
+              <div style={{ fontSize: '.85rem', fontWeight: 800 }}>{l.nome}</div>
+              <span className="sobre" style={{ background: l.pos ? 'var(--lima)' : 'var(--leve)', padding: '4px 12px', borderRadius: 999, fontSize: '.75rem', fontWeight: 800 }}>{l.pos ? `${l.pos}º lugar` : '–'}</span>
+            </div>
+          ))}
         </div>
       )}
+      {story && <StoryModal blocos={story} fechar={() => setStory(null)} />}
 
-      {descobrir.length > 0 && <h3 style={{ marginTop: 20 }}>Clubes públicos</h3>}
       {descobrir.map((c, i) => (
         <CartaoClube key={c.id} c={{ ...c, privacidade: 'publico', cor: c.cor }} i={i + 1} abrir={() => setExpandido(expandido === c.id ? null : c.id)}>
           {expandido === c.id && (
@@ -1057,12 +1112,39 @@ const PASTAS = [
   ['estante', 'Na sua estante', 'Seus livros, filmes e músicas salvas', 'var(--rosa)'],
 ];
 
-function Pastas({ aoEscolher }) {
+const CREDITOS = {
+  livros: 'Dados de livros: Open Library. Todos os direitos reservados.',
+  musicas: 'Músicas: Deezer e MusicBrainz.',
+  filmes: 'Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.',
+};
+const Credito = ({ cat }) => (CREDITOS[cat] ? <p style={{ fontSize: 9.5, color: 'var(--suave)', opacity: .75, textAlign: 'center', margin: '18px 0 0', lineHeight: 1.4 }}>{CREDITOS[cat]}</p> : null);
+
+/** Abas em pasta. Um toque abre o cartão com os 3 mais curtidos; "Mais" leva à lista completa. */
+function Pastas({ aoEscolher, aberta, obras, aoMais }) {
   return (
     <div className="pastas">
-      {PASTAS.map(([k, nome, sub, cor], i) => (
+      {PASTAS.map(([k, nome, sub, cor]) => (
         <div key={k} role="button" tabIndex={0} onClick={() => aoEscolher(k)} onKeyDown={(e) => e.key === 'Enter' && aoEscolher(k)} style={{ background: cor }}>
-          <div className="t">{nome}</div><div className="s">{sub}</div>
+          <div className="linha-entre" style={{ alignItems: 'flex-start' }}>
+            <div><div className="t">{nome}</div><div className="s">{sub}</div></div>
+            {aberta === k && <span style={{ fontWeight: 800, opacity: .6, fontSize: '1.2rem', lineHeight: 1 }}>–</span>}
+          </div>
+          {aberta === k && (
+            <div onClick={(e) => e.stopPropagation()} style={{ marginTop: 14, borderTop: '1px solid rgba(48,48,68,.12)', paddingTop: 10 }}>
+              {obras === null && <div className="esqueleto" style={{ height: 70, opacity: .5 }} />}
+              {obras?.length === 0 && <div style={{ fontSize: '.75rem', fontWeight: 600, opacity: .7 }}>Ainda sem recomendações. Seja a primeira pessoa!</div>}
+              {obras?.slice(0, 3).map((o, i) => (
+                <div key={i} className="linha-entre" style={{ padding: '6px 0', gap: 10 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '.78rem', fontWeight: 800, lineHeight: 1.25 }}>{i + 1}. {o.titulo}</div>
+                    <div style={{ fontSize: 10.5, fontWeight: 600, opacity: .55, marginLeft: 14 }}>{(sufixoObra(o, k) || '').replace(/^ — /, '').replace(/^\((.*)\)$/, '$1')}</div>
+                  </div>
+                  <span style={{ flex: 'none', fontSize: '.72rem', fontWeight: 800 }}>🎈 {o.ups}</span>
+                </div>
+              ))}
+              <button onClick={aoMais} style={{ width: '100%', marginTop: 8, background: 'rgba(255,255,255,.85)', color: '#303044', borderRadius: 14, padding: 9, fontSize: '.75rem', fontWeight: 800 }}>Mais</button>
+            </div>
+          )}
         </div>
       ))}
     </div>
@@ -1072,27 +1154,19 @@ function Pastas({ aoEscolher }) {
 function PreviaPublica() {
   const { ir } = React.useContext(NavCtx);
   const [cat, setCat] = React.useState(null);
-  const [obras, setObras] = React.useState([]);
+  const [obras, setObras] = React.useState(null);
   async function abrir(c) {
     if (c === 'estante') { ir('entrar'); return; }
     if (cat === c) return setCat(null);
-    setCat(c);
+    setCat(c); setObras(null);
     const r = await chamar(`/publico/descobrir/previa/${c}`);
     setObras(r.ok ? r.dados.obras : []);
   }
   return (
     <>
       <h1>Descobrir</h1>
-      <Pastas aoEscolher={abrir} />
-      {cat && (
-        <div className="cartao g">
-          <h3 style={{ marginBottom: 8 }}>{ROTULO_CAT[cat]}</h3>
-          {obras.length === 0 && <p className="suave">Ainda sem recomendações.</p>}
-          {obras.map((o, i) => <div key={i} className="linha-entre" style={{ padding: '6px 0' }}><span><strong>{o.titulo}</strong><small style={{ display: 'block' }}>{sufixoObra(o, cat).replace(/^ — /, '')}</small></span><small>🎈 {o.ups} · 💬 {o.comentarios}</small></div>)}
-          <p style={{ margin: '10px 0 0' }}><em>Para ver mais, entre ou peça um convite.</em></p>
-          <button className="lima" style={{ marginTop: 10 }} onClick={() => ir('entrar')}>Entrar para ver tudo</button>
-        </div>
-      )}
+      <Pastas aoEscolher={abrir} aberta={cat} obras={obras} aoMais={() => ir('entrar')} />
+      {cat && <p style={{ fontSize: '.75rem', textAlign: 'center' }}>Para ver mais, entre ou peça um convite.</p>}
     </>
   );
 }
@@ -1137,6 +1211,7 @@ function Descobrir() {
   const [form, setForm] = React.useState(false);
   const [busca, setBusca] = React.useState(false);
   const [filtro, setFiltro] = React.useState('');
+  const [previa, setPrevia] = React.useState({ cat: null, obras: null });
   const topoRef = React.useRef(null);
   React.useEffect(() => {
     const ao = (e) => { if (e.detail === '/descobrir') setCat(null); };
@@ -1194,8 +1269,14 @@ function Descobrir() {
       <div className="tela" ref={topoRef}>
         <TopBar />
         <div className="linha-entre"><h1>Descobrir</h1><button className="sobre" style={{ background: 'var(--lavanda)' }} onClick={() => ir('estante')}>Na sua estante</button></div>
-        <Pastas aoEscolher={(k) => (k === 'estante' ? ir('estante') : setCat(k))} />
-        <p className="rodape">Dados de livros: Open Library. Músicas: Deezer e MusicBrainz. Filmes e séries: este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</p>
+        <Pastas aberta={previa.cat} obras={previa.obras} aoMais={() => setCat(previa.cat)}
+          aoEscolher={async (k) => {
+            if (k === 'estante') return ir('estante');
+            if (previa.cat === k) return setPrevia({ cat: null, obras: null });
+            setPrevia({ cat: k, obras: null });
+            const r = await chamar(`/descobrir/categoria/${k}`);
+            setPrevia({ cat: k, obras: r.ok ? r.dados.obras : [] });
+          }} />
       </div>
     );
   }
@@ -1230,8 +1311,8 @@ function Descobrir() {
               <small>{sufixoObra(o, cat).replace(/^ — /, '')}</small>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
-              <button className="redondo" onClick={() => favoritar(o.id)} aria-label={o.euFavorito ? 'Remover dos favoritos' : 'Favoritar'} style={{ background: o.euFavorito ? 'var(--amarelo)' : 'var(--leve)', color: o.euFavorito ? '#8a6500' : 'var(--suave)', fontSize: '.9rem', width: 32, height: 32 }}>{o.euFavorito ? '★' : '☆'}</button>
-              <button className="redondo" onClick={() => estante(o.id, 'quero')} disabled={o.minhaColecao === 'quero'} aria-label="Salvar na estante" style={{ width: 32, height: 32, opacity: 1, background: o.minhaColecao === 'quero' ? '#c6dcf9' : 'var(--leve)', color: o.minhaColecao === 'quero' ? '#204a87' : 'var(--suave)' }}>
+              <button className="redondo" onClick={() => favoritar(o.id)} aria-label={o.euFavorito ? 'Remover dos favoritos' : 'Favoritar'} style={{ background: o.euFavorito ? 'var(--amarelo)' : 'var(--cartao)', color: o.euFavorito ? '#8a6500' : 'var(--suave)', fontSize: '1rem', width: 36, height: 36, boxShadow: o.euFavorito ? '0 6px 14px -6px rgba(214,160,20,.7), inset 0 0 0 1px rgba(214,160,20,.25)' : '0 4px 12px -4px rgba(48,48,68,.22), inset 0 0 0 1px var(--linha)', transition: 'all .2s' }}>{o.euFavorito ? '★' : '☆'}</button>
+              <button className="redondo" onClick={() => estante(o.id, 'quero')} disabled={o.minhaColecao === 'quero'} aria-label="Salvar na estante" style={{ width: 36, height: 36, opacity: 1, background: o.minhaColecao === 'quero' ? '#c6dcf9' : 'var(--cartao)', color: o.minhaColecao === 'quero' ? '#204a87' : 'var(--suave)', boxShadow: o.minhaColecao === 'quero' ? '0 6px 14px -6px rgba(32,74,135,.55), inset 0 0 0 1px rgba(32,74,135,.2)' : '0 4px 12px -4px rgba(48,48,68,.22), inset 0 0 0 1px var(--linha)', transition: 'all .2s' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill={o.minhaColecao === 'quero' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" /></svg>
               </button>
             </div>
@@ -1258,6 +1339,7 @@ function Descobrir() {
         </div>
       ))}
       <button className="lima" onClick={() => { setForm(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>+ Recomendar</button>
+      <Credito cat={cat} />
     </div>
   );
 }
@@ -1271,6 +1353,7 @@ function Estante() {
   const [dados, setDados] = React.useState(null);
   const [aberto, setAberto] = React.useState({});
   const [adicionando, setAdicionando] = React.useState(false);
+  const [viradoId, setViradoId] = React.useState(null);
   const carregar = React.useCallback(async () => { const r = await chamar(`/estante/${cat}`); if (r.ok) setDados(r.dados); }, [cat]);
   React.useEffect(() => { setDados(null); carregar(); }, [carregar]);
   React.useEffect(() => {
@@ -1280,23 +1363,34 @@ function Estante() {
   async function guardar(o, colecao) {
     const r = await chamar('/estante', { method: 'POST', body: { ref: o.ref, colecao } });
     avisar(r.ok ? 'Salvo na sua estante!' : r.dados.erro || 'Erro.');
+    if (r.ok) setAdicionando(false); // volta para a lista, sem confirmação extra
     carregar();
   }
-  async function mover(i, col) { await chamar(`/estante/item/${i.id}`, { method: 'PUT', body: { colecao: col.chave === 'feito' ? 'quero' : 'feito' } }); carregar(); }
+  async function mover(i, destino) { await chamar(`/estante/item/${i.id}`, { method: 'PUT', body: { colecao: destino } }); carregar(); }
   async function remover(i) { await chamar(`/estante/item/${i.id}`, { method: 'DELETE' }); avisar('Removido da estante'); carregar(); }
-  const tile = (i, k, col) => (
-    <div key={i.id} style={{ background: FUNDOS_TILE[k % 5], color: '#303044', borderRadius: 20, padding: 10, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 144 }}>
-      <div className="editorial" style={{ height: 56, borderRadius: 16, background: 'rgba(255,255,255,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.1rem' }}>{ABREV(i.titulo)}</div>
-      <div style={{ marginTop: 8 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.titulo}</div>
-        <div style={{ fontSize: 9, opacity: .75, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(sufixoObra(i, cat) || '').replace(/^ — /, '')}</div>
-        <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
-          <button style={{ fontSize: 9, padding: '2px 6px', background: 'rgba(255,255,255,.7)', color: '#303044' }} onClick={() => mover(i, col)}>{col.chave === 'feito' ? '→ Quero' : '→ Já'}</button>
-          <button style={{ fontSize: 9, padding: '2px 6px', background: 'rgba(255,255,255,.7)', color: '#303044' }} onClick={() => remover(i)} aria-label="Remover">✕</button>
+  const tile = (i, k, col) => {
+    const virado = viradoId === i.id;
+    const botao = { width: '100%', padding: '7px 6px', fontSize: 11, fontWeight: 800, borderRadius: 12, background: 'rgba(255,255,255,.85)', color: '#303044' };
+    const atualCol = col.chave;
+    return (
+      <div key={i.id} style={{ perspective: 900, minHeight: 144 }}>
+        <div style={{ position: 'relative', minHeight: 144, height: '100%', transformStyle: 'preserve-3d', transition: 'transform .5s', transform: virado ? 'rotateY(180deg)' : 'none' }}>
+          <div role="button" tabIndex={0} onClick={() => setViradoId(i.id)} onKeyDown={(e) => e.key === 'Enter' && setViradoId(i.id)} style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', background: FUNDOS_TILE[(k + 1) % 5], color: '#303044', borderRadius: 20, padding: 10, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 144, height: '100%', cursor: 'pointer' }}>
+            <div style={{ height: 56, borderRadius: 16, background: 'rgba(255,255,255,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '1.1rem' }}>{ABREV(i.titulo)}</div>
+            <div style={{ marginTop: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{i.titulo}</div>
+              <div style={{ fontSize: 9, opacity: .75, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(sufixoObra(i, cat) || '').replace(/^ — /, '')}</div>
+            </div>
+          </div>
+          <div onClick={() => setViradoId(null)} style={{ position: 'absolute', inset: 0, backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', transform: 'rotateY(180deg)', background: FUNDOS_TILE[(k + 1) % 5], borderRadius: 20, padding: 8, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 6 }}>
+            <button style={{ ...botao, outline: atualCol === 'feito' ? '2px solid #303044' : 'none' }} onClick={(e) => { e.stopPropagation(); setViradoId(null); if (atualCol !== 'feito') mover(i, 'feito'); }}>{FEITO[cat]}</button>
+            <button style={{ ...botao, outline: atualCol === 'quero' ? '2px solid #303044' : 'none' }} onClick={(e) => { e.stopPropagation(); setViradoId(null); if (atualCol !== 'quero') mover(i, 'quero'); }}>{QUERO[cat]}</button>
+            <button style={{ ...botao, background: '#ffe0dd', color: '#9a2f26' }} onClick={(e) => { e.stopPropagation(); setViradoId(null); remover(i); }}>Excluir</button>
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
   const vazio = (k) => <button key={`v${k}`} onClick={() => setAdicionando(true)} style={{ height: 144, borderRadius: 22, border: '1px dashed var(--linha-forte)', background: 'var(--leve)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ width: 32, height: 32, borderRadius: '50%', background: '#fff', color: '#303044', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 2px rgba(0,0,0,.06)' }}>+</span></button>;
   const ano = new Date().getFullYear();
   const titulosCol = { livros: { feito: `Livros que li em ${ano}`, quero: 'Quero ler' }, filmes: { feito: 'Já assisti', quero: 'Quero assistir' }, musicas: { feito: 'Minhas músicas', quero: 'Quero ouvir' } }[cat];
@@ -1304,11 +1398,11 @@ function Estante() {
     <>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="sobre" style={{ background: 'var(--lima)', fontWeight: 800 }} onClick={() => setAdicionando(!adicionando)}>+ Adicionar</button></div>
       <div className="pill-grupo redondo-total" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-        {[['livros', 'Livros'], ['filmes', 'Filmes'], ['musicas', 'Músicas']].map(([c, n]) => <button key={c} className={cat === c ? 'sel' : ''} onClick={() => setCat(c)}>{n}</button>)}
+        {[['livros', 'Livros'], ['filmes', 'Filmes e séries'], ['musicas', 'Músicas']].map(([c, n]) => <button key={c} className={cat === c ? 'sel' : ''} style={{ fontSize: 12 }} onClick={() => { setCat(c); setAdicionando(false); setViradoId(null); }}>{n}</button>)}
       </div>
       {adicionando && (
         <div className="cartao g">
-          <BuscaObra categoria={cat} rotuloAcao={[[FEITO[cat], (o) => guardar(o, 'feito')], [QUERO[cat], (o) => guardar(o, 'quero')], ['♡ Favoritar', async (o) => { const r = await chamar('/estante/favorito', { method: 'POST', body: { ref: o.ref } }); avisar(r.ok ? 'Salvo nos favoritos!' : r.dados.erro || 'Erro.'); carregar(); }]]} />
+          <BuscaObra key={cat} categoria={cat} rotuloAcao={[[FEITO[cat], (o) => guardar(o, 'feito')], [QUERO[cat], (o) => guardar(o, 'quero')], ['♡ Favoritar', async (o) => { const r = await chamar('/estante/favorito', { method: 'POST', body: { ref: o.ref } }); avisar(r.ok ? 'Salvo nos favoritos!' : r.dados.erro || 'Erro.'); carregar(); }]]} />
         </div>
       )}
       {!dados && <div className="esqueleto" style={{ height: 160 }} />}
@@ -1333,6 +1427,7 @@ function Estante() {
           ))}
         </div>
       )}
+      <Credito cat={cat} />
     </>
   );
 }
@@ -1960,13 +2055,21 @@ function ErroCarregar({ tentar }) {
 }
 
 /** Calendário do mês: marca os dias lidos; se selecionável, escolhe um dia (não permite o futuro). */
-function Calendario({ selecionavel, selecionado, aoEscolher, versao, compacto }) {
+function Calendario({ selecionavel, selecionado, aoEscolher, versao, compacto, editavel, aoEditar }) {
+  const { avisar } = React.useContext(NavCtx);
+  const [manuais, setManuais] = React.useState(new Set());
   const hoje = hojeIso();
   const [ref, setRef] = React.useState(() => { const [a, m] = hoje.split('-'); return { a: Number(a), m: Number(m) }; });
   const [lidos, setLidos] = React.useState(new Set());
   React.useEffect(() => {
-    chamar(`/leituras/dias?mes=${ref.a}-${String(ref.m).padStart(2, '0')}`).then((r) => r.ok && setLidos(new Set(r.dados.dias)));
+    chamar(`/leituras/dias?mes=${ref.a}-${String(ref.m).padStart(2, '0')}`).then((r) => { if (r.ok) { setLidos(new Set(r.dados.dias)); setManuais(new Set(r.dados.manuais)); } });
   }, [ref, versao]);
+  async function alternarDia(iso) {
+    if (lidos.has(iso) && !manuais.has(iso)) return avisar('Esse dia tem capítulos registrados. Para apagar, use "Minha leitura".');
+    const r = lidos.has(iso) ? await chamar(`/leituras/dia/${iso}`, { method: 'DELETE' }) : await chamar('/leituras', { method: 'POST', body: { data: iso } });
+    if (!r.ok) return avisar(r.dados.erro || 'Não foi possível alterar.');
+    aoEditar?.();
+  }
   const primeiro = new Date(ref.a, ref.m - 1, 1);
   const vazios = (primeiro.getDay() + 6) % 7;
   const total = new Date(ref.a, ref.m, 0).getDate();
@@ -1988,7 +2091,7 @@ function Calendario({ selecionavel, selecionado, aoEscolher, versao, compacto })
           const sel = selecionado === iso;
           const futuro = iso > hoje;
           return (
-            <button key={iso} className={`dia ${lido ? 'lido' : ''}`} disabled={!selecionavel || futuro} onClick={() => aoEscolher?.(iso)}
+            <button key={iso} className={`dia ${lido ? 'lido' : ''}`} disabled={(!selecionavel && !editavel) || futuro} onClick={() => (editavel ? alternarDia(iso) : aoEscolher?.(iso))}
               style={{ background: sel ? 'var(--lima)' : lido ? CORES_SUAVES[i % 5] : 'none', color: sel || lido ? '#303044' : undefined, outline: sel ? '2px solid #303044' : 'none', opacity: sel || lido ? 1 : futuro ? 0.35 : 0.8 }}>{d}</button>
           );
         })}
@@ -2002,58 +2105,253 @@ function Toast({ msg }) {
   return <div className="toast" role="status"><i />{msg}</div>;
 }
 
-/** Arte vertical 9:16 para Stories: gerada no próprio aparelho, sem enviar nada para o servidor. */
-function gerarStory(linhas) {
+/* ---------- Tela "Eu": cartões reordenáveis e compartilháveis ---------- */
+
+const PALETAS_STORY = [
+  ['#e9dfff', '#d4f3e5', '#d9e85b'],
+  ['#f6cbd9', '#e9dfff', '#ffe49a'],
+  ['#d3dffa', '#d4f3e5', '#e9dfff'],
+  ['#ffe49a', '#f6cbd9', '#d9e85b'],
+  ['#75d9d2', '#e9dfff', '#f6cbd9'],
+];
+const ORDEM_PADRAO = ['missoes', 'favoritos', 'biblia', 'rank-frequencia', 'rank-livros'];
+const ROTULO_FAV = { livros: 'Livro', musicas: 'Música', filmes: 'Vale a pena ver' };
+
+function carregarImagem(src) {
+  return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+}
+
+/** Arte vertical 9:16 para Stories, desenhada no próprio aparelho. `blocos` descreve o conteúdo. */
+async function gerarStory(blocos, paleta) {
+  try { await Promise.all([document.fonts.load("800 40px 'Plus Jakarta Sans Variable'"), document.fonts.load("700 40px 'Plus Jakarta Sans Variable'")]); } catch { /* usa a fonte padrão */ }
+  const FAM = "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
+  const imagens = {};
+  await Promise.all(blocos.filter((b) => b.tipo === 'badges').flatMap((b) => b.itens).map(async (it) => { imagens[it] = await carregarImagem(`/badges/${it}.webp`); }));
   const c = document.createElement('canvas');
   c.width = 1080; c.height = 1920;
   const g = c.getContext('2d');
-  const fundo = g.createLinearGradient(0, 0, 400, 1920);
-  fundo.addColorStop(0, '#e9dfff'); fundo.addColorStop(0.55, '#d4f3e5'); fundo.addColorStop(1, '#d9e85b');
+  const [c1, c2, c3] = paleta;
+  const fundo = g.createLinearGradient(0, 0, 1080, 1920);
+  fundo.addColorStop(0, c1); fundo.addColorStop(0.52, c2); fundo.addColorStop(1, c3);
   g.fillStyle = fundo; g.fillRect(0, 0, 1080, 1920);
-  g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.roundRect(80, 120, 300, 80, 40); g.fill();
-  g.fillStyle = '#303044'; g.font = '800 34px system-ui, sans-serif'; g.fillText('EU ESCREVI', 120, 172);
-  g.font = '700 32px system-ui, sans-serif'; g.globalAlpha = .75; g.fillText('Conquista', 820, 172); g.globalAlpha = 1;
-  let y = 560;
-  linhas.forEach((t) => {
-    g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.roundRect(80, y, 920, 200, 48); g.fill();
-    g.fillStyle = '#303044'; g.font = '800 56px system-ui, sans-serif'; g.fillText(t, 130, y + 120, 820);
-    y += 240;
-  });
-  g.fillStyle = '#303044'; g.globalAlpha = .75; g.font = '700 34px system-ui, sans-serif'; g.fillText('No seu ritmo · Sem cobrança', 80, 1780); g.globalAlpha = 1;
+  // formas suaves ao fundo
+  g.fillStyle = 'rgba(255,255,255,.32)'; g.beginPath(); g.arc(960, 430, 300, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.arc(80, 1480, 340, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(48,48,68,.07)'; g.lineWidth = 3; g.beginPath(); g.arc(200, 330, 150, 0, 7); g.stroke(); g.beginPath(); g.arc(900, 1300, 110, 0, 7); g.stroke();
+
+  // logo no topo
+  g.font = `700 46px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+  const lw = g.measureText('Eu escrevi').width + g.measureText('.').width + 90;
+  g.fillStyle = '#303044'; g.beginPath(); g.roundRect((1080 - lw) / 2, 110, lw, 100, 50); g.fill();
+  g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText('Eu escrevi', (1080 - lw) / 2 + 45, 176);
+  g.fillStyle = '#d9e85b'; g.fillText('.', (1080 - lw) / 2 + 45 + g.measureText('Eu escrevi').width, 176);
+
+  const X = 90, L = 900, PAD = 52;
+  const quebrar = (texto, fonte, larg) => {
+    g.font = fonte;
+    const linhas = []; let atual = '';
+    for (const p of String(texto).split(/\s+/)) {
+      const t = atual ? `${atual} ${p}` : p;
+      if (g.measureText(t).width > larg && atual) { linhas.push(atual); atual = p; } else atual = t;
+    }
+    if (atual) linhas.push(atual);
+    return linhas;
+  };
+  const painel = (y, h, desenhar) => {
+    if (!desenhar) return;
+    g.fillStyle = 'rgba(255,255,255,.84)'; g.beginPath(); g.roundRect(X, y, L, h, 56); g.fill();
+  };
+  // Cada bloco devolve sua altura; com desenhar=false só mede.
+  function bloco(b, y, desenhar) {
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    if (b.tipo === 'titulo') {
+      const ls = quebrar(b.texto, `800 70px ${FAM}`, L);
+      if (desenhar) { g.fillStyle = '#303044'; g.font = `800 70px ${FAM}`; g.textAlign = 'center'; ls.forEach((l, i) => g.fillText(l, 540, y + 64 + i * 84)); g.textAlign = 'left'; }
+      return ls.length * 84 + 10;
+    }
+    if (b.tipo === 'frase') {
+      let h = PAD * 2 - 14; const partes = b.partes.map((p) => { const f = `${p.peso || 800} ${p.tam || 54}px ${FAM}`; const ls = quebrar(p.t, f, L - PAD * 2); h += ls.length * Math.round((p.tam || 54) * 1.3); return { ...p, f, ls }; });
+      painel(y, h, desenhar);
+      if (desenhar) { let yy = y + PAD; partes.forEach((p) => { g.font = p.f; g.fillStyle = '#303044'; g.globalAlpha = p.a ?? 1; p.ls.forEach((l) => { yy += Math.round((p.tam || 54) * 1.3); g.fillText(l, X + PAD, yy - 12); }); g.globalAlpha = 1; }); }
+      return h;
+    }
+    if (b.tipo === 'lista') {
+      const h = PAD * 2 - 10 + (b.titulo ? 70 : 0) + b.itens.length * 100;
+      painel(y, h, desenhar);
+      if (desenhar) {
+        let yy = y + PAD;
+        if (b.titulo) { g.font = `700 40px ${FAM}`; g.fillStyle = '#303044'; g.globalAlpha = .7; g.fillText(b.titulo, X + PAD, yy + 40); g.globalAlpha = 1; yy += 70; }
+        b.itens.forEach((it) => {
+          if (it.eu) { g.fillStyle = '#d9e85b'; g.beginPath(); g.roundRect(X + 22, yy - 4, L - 44, 92, 30); g.fill(); }
+          g.fillStyle = '#303044'; g.font = `${it.eu ? 800 : 700} 44px ${FAM}`;
+          g.textAlign = 'right'; g.fillText(it.valor, X + L - PAD + 10, yy + 62); const vw = g.measureText(it.valor).width;
+          g.textAlign = 'left'; let t = it.rotulo; while (g.measureText(t).width > L - PAD * 2 - vw - 20 && t.length > 3) t = t.slice(0, -2); if (t !== it.rotulo) t += '…';
+          g.fillText(t, X + PAD - 8, yy + 62);
+          yy += 100;
+        });
+      }
+      return h;
+    }
+    if (b.tipo === 'favoritos') {
+      const grupos = b.grupos.map((gr) => ({ ...gr, ls: gr.titulos.flatMap((t) => quebrar(t, `700 44px ${FAM}`, L - PAD * 2)) }));
+      let h = PAD * 2 - 10 + 70 + grupos.reduce((s, gr) => s + 60 + gr.ls.length * 58 + 16, 0);
+      painel(y, h, desenhar);
+      if (desenhar) {
+        let yy = y + PAD;
+        g.font = `700 40px ${FAM}`; g.fillStyle = '#303044'; g.globalAlpha = .7; g.fillText(b.titulo, X + PAD, yy + 40); g.globalAlpha = 1; yy += 76;
+        grupos.forEach((gr) => {
+          g.font = `800 38px ${FAM}`; g.fillStyle = '#7a5fc0'; g.fillText(`${gr.rotulo}:`, X + PAD, yy + 34); yy += 60;
+          g.font = `700 44px ${FAM}`; g.fillStyle = '#303044'; gr.ls.forEach((l) => { g.fillText(l, X + PAD, yy + 36); yy += 58; }); yy += 16;
+        });
+      }
+      return h;
+    }
+    if (b.tipo === 'badges') {
+      const h = PAD * 2 - 10 + 70 + 170;
+      painel(y, h, desenhar);
+      if (desenhar) {
+        g.font = `700 40px ${FAM}`; g.fillStyle = '#303044'; g.globalAlpha = .7; g.fillText(b.titulo, X + PAD, y + PAD + 40); g.globalAlpha = 1;
+        const tam = 130, gap = 16, n = Math.min(b.itens.length, 6);
+        let x0 = X + (L - (n * tam + (n - 1) * gap)) / 2;
+        b.itens.slice(0, 6).forEach((it) => {
+          const img = imagens[it];
+          g.save(); g.beginPath(); g.arc(x0 + tam / 2, y + PAD + 70 + 75, tam / 2, 0, 7); g.clip();
+          if (img) g.drawImage(img, x0, y + PAD + 70 + 10, tam, tam); else { g.fillStyle = '#e9dfff'; g.fill(); }
+          g.restore(); x0 += tam + gap;
+        });
+      }
+      return h;
+    }
+    return 0;
+  }
+  const GAP = 36;
+  const alturas = blocos.map((b) => bloco(b, 0, false));
+  const total = alturas.reduce((s, h) => s + h, 0) + GAP * (blocos.length - 1);
+  // Se o conteúdo não cabe entre o logo e o rodapé, reduz tudo proporcionalmente.
+  const esc = Math.min(1, 1480 / total);
+  g.save();
+  if (esc < 1) { g.translate(540, 300); g.scale(esc, esc); g.translate(-540, -300); }
+  let y = esc < 1 ? 300 : Math.max(300, 300 + (1480 - total) / 2);
+  blocos.forEach((b, i) => { bloco(b, y, true); y += alturas[i] + GAP; });
+  g.restore();
+
+  // nome do site, discreto, no meio embaixo
+  g.textAlign = 'center'; g.font = `600 34px ${FAM}`; g.fillStyle = '#303044'; g.globalAlpha = .5; g.fillText('euescrevi.com', 540, 1840); g.globalAlpha = 1;
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 
-function StoryModal({ itens, fechar }) {
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const unid = (v, u) => (u === 'dias' && Number(v) === 1 ? 'dia' : u === '%' ? '%' : u);
+
+/** Transforma os cartões escolhidos em blocos da arte. */
+function blocosDoStory(sel, D) {
+  const { resumo, favs, con, biblia, rankRows, todasChaves } = D;
+  const tudo = todasChaves.length > 2 && todasChaves.every((k) => sel.includes(k));
+  const hoje = new Date();
+  const out = [];
+  const tem = (k) => sel.includes(k);
+  if (tudo) out.push({ tipo: 'titulo', texto: `Eu em ${MESES[hoje.getMonth()]} de ${hoje.getFullYear()}:` });
+  const frases = [];
+  if (tem('dias')) frases.push({ t: resumo.diasLidos === 1 ? 'Comecei a ler a Bíblia hoje.' : `Estou há ${resumo.diasLidos} dias lendo a Bíblia.` });
+  if (tem('capitulos')) {
+    const n = tudo || resumo.capitulosMes > 0 ? resumo.capitulosMes : resumo.capitulosLidos;
+    frases.push({ t: tudo ? `Eu li ${plural(resumo.capitulosLidos, 'capítulo', 'capítulos')} até agora.` : resumo.capitulosMes > 0 ? `Eu li ${plural(n, 'capítulo', 'capítulos')} da Bíblia este mês.` : `Eu li ${plural(n, 'capítulo', 'capítulos')} da Bíblia até agora.` });
+  }
+  if (tem('biblia') && biblia?.participando && biblia.meu) frases.push({ t: `Já li ${plural(biblia.meu.lidos, 'capítulo', 'capítulos')} na Bíblia em ${biblia.ano} (${biblia.meu.percentual}%).` });
+  if (frases.length) out.push({ tipo: 'frase', partes: frases.map((f, i) => ({ t: f.t, tam: 56, peso: 800 })) });
+  if (tem('missoes')) {
+    const ganhas = (con?.badges || []).filter((b) => b.conquistada);
+    const melhor = CATEGORIAS_BADGE.map(([cat]) => ganhas.filter((b) => b.categoria === cat).sort((a, b) => b.marco - a.marco)[0]).filter(Boolean);
+    if (melhor.length) out.push({ tipo: 'badges', titulo: 'Minhas conquistas', itens: melhor.map((b) => `${b.categoria}-${b.marco}`) });
+    else out.push({ tipo: 'frase', partes: [{ t: 'Estou começando minhas missões de cuidado com o coração.', tam: 50 }] });
+  }
+  const rows = rankRows.filter((r) => tem(r.chave) && r.pos);
+  if (rows.length === 1 && !tudo) {
+    const r = rows[0];
+    out.push({ tipo: 'frase', partes: [{ t: `Eu estou em ${r.pos}º lugar no`, tam: 44, peso: 700, a: .75 }, { t: r.nome, tam: 62, peso: 800 }] });
+    if (r.podio?.length) out.push({ tipo: 'lista', itens: r.podio.slice(0, 4).map((p) => ({ rotulo: `${p.posicao}º ${p.nome}`, valor: p.valor != null ? `${p.valor} ${r.unidade}` : '', eu: p.eu })) });
+  } else if (rows.length >= 1) {
+    out.push({ tipo: 'lista', titulo: tudo ? 'Meu desempenho:' : 'Meu desempenho', itens: rows.map((r) => ({ rotulo: r.nome, valor: `${r.pos}º lugar`, eu: false })) });
+  }
+  if (tem('favoritos')) {
+    const grupos = ['livros', 'musicas', 'filmes'].filter((c) => favs[c]?.length).map((c) => ({ rotulo: ROTULO_FAV[c], titulos: favs[c].slice(0, 3).map((f) => f.titulo) }));
+    if (grupos.length) out.push({ tipo: 'favoritos', titulo: 'Confira meus favoritos do mês:', grupos });
+  }
+  return out;
+}
+
+function StoryModal({ sel, dados, blocos: prontos, fechar }) {
   const { avisar } = React.useContext(NavCtx);
+  const [paleta, setPaleta] = React.useState(() => (Math.floor(Date.now() / 86400000) + (sel?.length ?? 3)) % PALETAS_STORY.length);
+  const [blob, setBlob] = React.useState(null);
+  const [url, setUrl] = React.useState('');
+  const blocos = React.useMemo(() => prontos || blocosDoStory(sel, dados), [prontos, sel, dados]);
+  React.useEffect(() => {
+    let vivo = true;
+    setBlob(null);
+    gerarStory(blocos, PALETAS_STORY[paleta]).then((b) => { if (!vivo) return; setBlob(b); setUrl((antiga) => { if (antiga) URL.revokeObjectURL(antiga); return URL.createObjectURL(b); }); });
+    return () => { vivo = false; };
+  }, [blocos, paleta]);
   async function compartilhar() {
-    const blob = await gerarStory(itens.map((i) => i.texto));
+    if (!blob) return;
     const arquivo = new File([blob], 'eu-escrevi-story.png', { type: 'image/png' });
     try {
       if (navigator.canShare?.({ files: [arquivo] })) await navigator.share({ files: [arquivo] });
       else {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = 'eu-escrevi-story.png'; a.click();
-        avisar('Arte vertical gerada para compartilhar!');
+        avisar('Arte vertical salva para compartilhar!');
       }
     } catch { /* a pessoa cancelou */ }
     fechar();
   }
   return (
     <div className="modal-fundo" onClick={fechar}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxHeight: '92vh', overflowY: 'auto' }}>
         <div className="linha-entre" style={{ marginBottom: 12 }}>
           <small style={{ fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase' }}>Pronto para Stories (9:16)</small>
           <button className="redondo" onClick={fechar} aria-label="Fechar">✕</button>
         </div>
-        <div className="sobre" style={{ background: 'linear-gradient(160deg, var(--lavanda) 0%, var(--menta) 55%, var(--lima) 100%)', borderRadius: 28, padding: 24, minHeight: 380, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div className="linha-entre"><span className="pilula" style={{ fontWeight: 800 }}>EU ESCREVI</span><small style={{ fontWeight: 700 }}>Conquista</small></div>
-          <div style={{ display: 'grid', gap: 12, margin: '16px 0' }}>
-            {itens.map((i) => <div key={i.chave} style={{ background: 'rgba(255,255,255,.8)', borderRadius: 16, padding: 14, fontWeight: 800 }}>{i.texto}</div>)}
-          </div>
-          <small style={{ fontWeight: 700 }}>No seu ritmo · Sem cobrança</small>
-        </div>
-        <button className="lima" style={{ marginTop: 14 }} onClick={compartilhar}>Baixar / Compartilhar</button>
+        {url ? <img src={url} alt="Prévia da arte para Stories" style={{ width: '100%', maxWidth: 300, display: 'block', margin: '0 auto', borderRadius: 24, boxShadow: '0 14px 30px -14px rgba(48,48,68,.4)' }} /> : <div className="esqueleto" style={{ height: 420, maxWidth: 300, margin: '0 auto', borderRadius: 24 }} />}
+        <button className="sutil" style={{ display: 'block', margin: '10px auto 0' }} onClick={() => setPaleta((paleta + 1) % PALETAS_STORY.length)}>Trocar as cores</button>
+        <button className="lima" style={{ marginTop: 10 }} onClick={compartilhar} disabled={!blob}>Baixar / Compartilhar</button>
       </div>
+    </div>
+  );
+}
+
+/** Um toque abre ou fecha; dois toques levam para a página do assunto. */
+function useCliques(simples, duplo) {
+  const t = React.useRef(null);
+  React.useEffect(() => () => clearTimeout(t.current), []);
+  return () => {
+    if (t.current) { clearTimeout(t.current); t.current = null; duplo(); } else t.current = setTimeout(() => { t.current = null; simples(); }, 260);
+  };
+}
+
+function CartaoEu({ chave, cor, titulo, sub, direita, duplo, modo, marcado, alternarMarca, mover, primeiro, ultimo, children, naoSelecionavel }) {
+  const [aberto, setAberto] = React.useState(false);
+  const clicar = useCliques(() => setAberto((a) => !a), duplo);
+  const comModo = modo === 'compartilhar' ? !naoSelecionavel : modo === 'ordenar';
+  return (
+    <div className="pastel g" style={{ background: cor, position: 'relative', padding: 0, boxShadow: '0 12px 26px -16px rgba(48,48,68,.2)' }}>
+      <div role="button" tabIndex={0} className="linha-entre" onClick={clicar} onKeyDown={(e) => e.key === 'Enter' && setAberto((a) => !a)} style={{ padding: '17px 18px', cursor: 'pointer', userSelect: 'none', paddingRight: comModo ? 64 : 18, gap: 10 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '.95rem', fontWeight: 800, lineHeight: 1.25 }}>{titulo}</div>
+          {sub && <div style={{ fontSize: 11.5, fontWeight: 600, opacity: .7, marginTop: 2 }}>{sub}</div>}
+        </div>
+        {direita}
+      </div>
+      {aberto && <div style={{ padding: '0 18px 16px' }}>{children}</div>}
+      {modo === 'compartilhar' && !naoSelecionavel && (
+        <span role="button" aria-label={marcado ? 'Tirar da arte' : 'Incluir na arte'} onClick={alternarMarca} style={{ position: 'absolute', top: 14, right: 14, width: 28, height: 28, borderRadius: '50%', background: marcado ? 'var(--lima)' : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '.85rem', cursor: 'pointer', boxShadow: '0 1px 3px rgba(0,0,0,.15)' }}>{marcado ? '✓' : '+'}</span>
+      )}
+      {modo === 'ordenar' && (
+        <span style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 4 }}>
+          <button aria-label="Subir" disabled={primeiro} onClick={() => mover(-1)} style={{ width: 26, height: 26, borderRadius: '50%', background: '#fff', color: '#303044', padding: 0, opacity: primeiro ? .35 : 1 }}>▲</button>
+          <button aria-label="Descer" disabled={ultimo} onClick={() => mover(1)} style={{ width: 26, height: 26, borderRadius: '50%', background: '#fff', color: '#303044', padding: 0, opacity: ultimo ? .35 : 1 }}>▼</button>
+        </span>
+      )}
     </div>
   );
 }
@@ -2064,10 +2362,21 @@ function Leitura({ usuario, irLog }) {
   const [dias, setDias] = React.useState([]);
   const [falhou, setFalhou] = React.useState(false);
   const [mes, setMes] = React.useState(false);
-  const [escolhendo, setEscolhendo] = React.useState(false);
+  const [editandoCal, setEditandoCal] = React.useState(false);
+  const [modo, setModo] = React.useState(null); // null | 'compartilhar' | 'ordenar'
   const [escolhidos, setEscolhidos] = React.useState(['dias', 'capitulos']);
   const [story, setStory] = React.useState(false);
   const [versao, setVersao] = React.useState(0);
+  const [favs, setFavs] = React.useState({ livros: [], musicas: [], filmes: [] });
+  const [filtroFav, setFiltroFav] = React.useState('todas');
+  const [con, setCon] = React.useState(null);
+  const [biblia, setBiblia] = React.useState(null);
+  const [clubes, setClubes] = React.useState([]);
+  const [periodos, setPeriodos] = React.useState({ frequencia: 'semana', livros: 'semana' });
+  const [rk, setRk] = React.useState({});
+  const [opt, setOpt] = React.useState(null);
+  const chaveOrdem = `ordemEu:${usuario.username || usuario.nome}`;
+  const [ordemSalva, setOrdemSalva] = React.useState(() => { try { return JSON.parse(localStorage.getItem(chaveOrdem)) || []; } catch { return []; } });
 
   const carregar = React.useCallback(async () => {
     const hoje = new Date();
@@ -2079,12 +2388,25 @@ function Leitura({ usuario, irLog }) {
     setResumo(a.dados);
     setDias([...(m2.ok ? m2.dados.dias : []), ...(m1.ok ? m1.dados.dias : [])]);
     setVersao((v) => v + 1);
+    // o resto dos cartões carrega em paralelo, sem travar a tela
+    Promise.all(['livros', 'filmes', 'musicas'].map((c) => chamar(`/estante/${c}`))).then(([l, f, m]) => setFavs({ livros: l.ok ? l.dados.favoritos : [], filmes: f.ok ? f.dados.favoritos : [], musicas: m.ok ? m.dados.favoritos : [] }));
+    chamar('/missoes/conquistas').then((r) => r.ok && setCon(r.dados));
+    chamar('/clubes/biblia-em-1-ano').then((r) => r.ok && setBiblia(r.dados));
+    chamar('/rankings/participacao').then((r) => r.ok && setOpt(r.dados));
+    chamar('/clubes/meus').then(async (r) => {
+      if (!r.ok) return;
+      const lista = await Promise.all(r.dados.ativos.map(async (c) => { const d = await chamar('/clubes/' + c.id); return { ...c, ranking: d.ok ? d.dados.ranking : [] }; }));
+      setClubes(lista);
+    });
   }, []);
   React.useEffect(() => { carregar(); }, [carregar]);
   React.useEffect(() => {
     window.addEventListener('leitura-registrada', carregar);
     return () => window.removeEventListener('leitura-registrada', carregar);
   }, [carregar]);
+  React.useEffect(() => {
+    ['frequencia', 'livros'].forEach((t) => chamar(`/rankings/${t}?periodo=${periodos[t]}`).then((r) => setRk((x) => ({ ...x, [t]: r.ok ? r.dados : null }))));
+  }, [periodos, versao]);
 
   async function euLi() {
     const r = await chamar('/leituras', { method: 'POST', body: { data: hojeIso() } });
@@ -2092,6 +2414,12 @@ function Leitura({ usuario, irLog }) {
     avisar('Dia marcado como lido! Constância atualizada.');
     window.dispatchEvent(new Event('leitura-registrada'));
   }
+  async function mudarParticipacao(campo, valor) {
+    const novo = { ...opt, [campo]: valor };
+    setOpt(novo);
+    await chamar('/rankings/participacao', { method: 'PUT', body: novo });
+  }
+  const abrirClube = (id) => window.dispatchEvent(new CustomEvent('abrir-link', { detail: `/clubes/${id}` }));
 
   if (falhou) return <ErroCarregar tentar={carregar} />;
   if (!resumo) return <Esqueleto />;
@@ -2101,28 +2429,162 @@ function Leitura({ usuario, irLog }) {
   const ini = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - ((hoje.getDay() + 6) % 7));
   const semana = Array.from({ length: 7 }, (_, i) => new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + i));
   const celebrados = semana.filter((d) => lidoSet.has(isoDe(d))).length;
-  const marca = (k) => (escolhendo ? (
-    <span role="button" onClick={(e) => { e.stopPropagation(); setEscolhidos(escolhidos.includes(k) ? escolhidos.filter((x) => x !== k) : [...escolhidos, k]); }} style={{ position: 'absolute', top: 10, right: 10, width: 24, height: 24, borderRadius: '50%', background: escolhidos.includes(k) ? 'var(--lima)' : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '.75rem', cursor: 'pointer' }}>{escolhidos.includes(k) ? '✓' : '+'}</span>
+  const favTotal = favs.livros.length + favs.musicas.length + favs.filmes.length;
+  const marcaSimples = (k) => (modo === 'compartilhar' ? (
+    <span role="button" aria-label="Incluir na arte" onClick={(e) => { e.stopPropagation(); alternar(k); }} style={{ position: 'absolute', top: 10, right: 10, width: 26, height: 26, borderRadius: '50%', background: escolhidos.includes(k) ? 'var(--lima)' : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '.8rem', cursor: 'pointer' }}>{escolhidos.includes(k) ? '✓' : '+'}</span>
   ) : null);
-  const itensStory = [
-    ['dias', `Eu li em ${resumo.diasLidos} ${resumo.diasLidos === 1 ? 'dia' : 'dias'} ✨`],
-    ['capitulos', `Eu li ${resumo.capitulosLidos} capítulos 📖`],
-    ['biblia', `Já passei por ${resumo.percentualBiblia}% da Bíblia`],
-  ].filter(([k]) => escolhidos.includes(k) || (escolhidos.length === 0 && k === 'dias')).map(([chave, texto]) => ({ chave, texto }));
+  const alternar = (k) => setEscolhidos((e) => (e.includes(k) ? e.filter((x) => x !== k) : [...e, k]));
+
+  // ordem dos cartões
+  const idsClubes = clubes.map((c) => `clube-${c.id}`);
+  const padrao = [...ORDEM_PADRAO, ...idsClubes];
+  const ordem = [...ordemSalva.filter((i) => padrao.includes(i)), ...padrao.filter((i) => !ordemSalva.includes(i))]
+    .filter((i) => i !== 'favoritos' || true);
+  function mover(id, d) {
+    const i = ordem.indexOf(id), j = i + d;
+    if (j < 0 || j >= ordem.length) return;
+    const nova = [...ordem]; [nova[i], nova[j]] = [nova[j], nova[i]];
+    setOrdemSalva(nova);
+    try { localStorage.setItem(chaveOrdem, JSON.stringify(nova)); } catch { /* sem armazenamento */ }
+  }
+
+  const ganhas = (con?.badges || []).filter((b) => b.conquistada);
+  const melhores = CATEGORIAS_BADGE.map(([cat]) => ganhas.filter((b) => b.categoria === cat).sort((a, b) => b.marco - a.marco)[0]).filter(Boolean);
+  const posDe = (lista) => lista?.find((x) => x.eu)?.posicao ?? null;
+  const rankInfo = {
+    'rank-frequencia': { nome: 'Ranking global de Frequência', unidade: 'dias', t: 'frequencia', cor: '#e8f6ef' },
+    'rank-livros': { nome: 'Ranking global de Livros', unidade: 'cap.', t: 'livros', cor: '#efeafb' },
+  };
+  const rankRows = [
+    ...Object.entries(rankInfo).map(([chave, r]) => { const d = rk[r.t]; return { chave, nome: r.nome, unidade: r.unidade, pos: d?.minhaPosicao?.posicao ?? d?.podio?.find((x) => x.eu)?.posicao ?? null, podio: d?.podio }; }),
+    ...clubes.map((c) => ({ chave: `clube-${c.id}`, nome: c.nome, unidade: c.tipo === 'frequencia' ? 'dias' : 'cap.', pos: posDe(c.ranking), podio: c.ranking.slice(0, 4) })),
+  ];
+  const todasChaves = ['dias', 'capitulos', 'missoes', ...(favTotal ? ['favoritos'] : []), ...(biblia?.participando ? ['biblia'] : []), ...rankRows.map((r) => r.chave)];
+  const dadosStory = { resumo, favs, con, biblia, rankRows, todasChaves };
+
+  function cartaoRanking(id) {
+    const r = rankInfo[id];
+    const d = rk[r.t];
+    const pos = rankRows.find((x) => x.chave === id)?.pos;
+    const participa = opt ? opt[r.t] : true;
+    return (
+      <CartaoEu key={id} chave={id} cor={r.cor} titulo={r.nome} sub={`${pos ? `Você está em ${pos}º lugar` : 'Sem posição ainda'}${opt && !participa ? ' · Oculto' : ''}`} duplo={() => ir('eu')}
+        modo={modo} marcado={escolhidos.includes(id)} alternarMarca={() => alternar(id)} mover={(dd) => mover(id, dd)} primeiro={ordem[0] === id} ultimo={ordem[ordem.length - 1] === id}>
+        <div className="pill-grupo" style={{ gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: 10 }}>
+          {Object.entries(ROTULO_PERIODO).map(([k, n]) => <button key={k} className={periodos[r.t] === k ? 'sel' : ''} onClick={() => setPeriodos({ ...periodos, [r.t]: k })}>{n}</button>)}
+        </div>
+        {d && (
+          <>
+            <small>{brDeIso(d.inicio)} a {brDeIso(d.fim)} {d.aberto ? '(em andamento)' : '(encerrado)'} · Meu total: <b>{d.meuValor}</b></small>
+            {d.oculto ? <p style={{ marginTop: 8 }}>O ranking anual aparece em 1º de janeiro. Os seus totais ficam sempre visíveis.</p> : (
+              <div style={{ marginTop: 8 }}>
+                {d.podio.length === 0 && <p>Ninguém no ranking neste período ainda.</p>}
+                {d.podio.map((x) => <div key={x.username} className="linha-entre" style={{ fontSize: '.75rem', fontWeight: 700, padding: '4px 0' }}><span>{x.posicao}º {x.nome}{x.eu ? ' (Você)' : ''}</span><span>{x.valor} {unid(x.valor, r.unidade)}</span></div>)}
+                {d.minhaPosicao && d.minhaPosicao.posicao > 3 && <div className="linha-entre" style={{ fontSize: '.75rem', fontWeight: 800 }}><span>{d.minhaPosicao.posicao}º Você</span><span>{d.minhaPosicao.valor} {unid(d.minhaPosicao.valor, r.unidade)}</span></div>}
+                {!d.aberto && d.destaque?.length > 0 && <small>Destaque: {d.destaque.join(', ')}</small>}
+              </div>
+            )}
+          </>
+        )}
+        {opt && <button style={{ width: '100%', marginTop: 10, borderRadius: 12, padding: 8, background: 'rgba(255,255,255,.7)', color: '#303044' }} onClick={() => mudarParticipacao(r.t, !participa)}>{participa ? 'Ocultar minha participação' : 'Participar deste ranking'}</button>}
+      </CartaoEu>
+    );
+  }
+
+  function cartao(id) {
+    const comum = { key: id, chave: id, modo, marcado: escolhidos.includes(id), alternarMarca: () => alternar(id), mover: (dd) => mover(id, dd), primeiro: ordem[0] === id, ultimo: ordem[ordem.length - 1] === id };
+    if (id === 'missoes') {
+      return (
+        <CartaoEu {...comum} cor="var(--turquesa)" titulo="Missões" duplo={() => ir('missoes')}
+          direita={<span className="mini-badges">{melhores.slice(0, 3).map((b) => <img key={b.categoria} src={`/badges/${b.categoria}-${b.marco}.webp`} alt="" style={{ width: 26, height: 26, borderRadius: '50%' }} />)}{melhores.length === 0 && <><span style={{ background: '#f4c9d8' }}><Icone nome="coracao" tam={13} /></span><span style={{ background: '#e9dfff' }}><Icone nome="blog" tam={13} /></span><span style={{ background: '#bfe3ec' }}><Icone nome="sol" tam={13} /></span></>}</span>}>
+          {melhores.length > 0 ? (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{melhores.map((b) => <img key={b.categoria} title={b.categoria} src={`/badges/${b.categoria}-${b.marco}.webp`} alt={`Conquista ${b.categoria}`} style={{ width: 44, height: 44, borderRadius: '50%', boxShadow: '0 2px 6px rgba(0,0,0,.15)' }} />)}</div>
+          ) : <small>Ainda sem conquistas. Toque duas vezes para sortear sua primeira missão.</small>}
+          <div style={{ fontSize: 11, opacity: .65, marginTop: 8 }}>Toque duas vezes para abrir as missões.</div>
+        </CartaoEu>
+      );
+    }
+    if (id === 'favoritos') {
+      const lista = filtroFav === 'todas' ? [...favs.livros.map((f) => ({ ...f, cat: 'livros' })), ...favs.musicas.map((f) => ({ ...f, cat: 'musicas' })), ...favs.filmes.map((f) => ({ ...f, cat: 'filmes' }))] : favs[filtroFav].map((f) => ({ ...f, cat: filtroFav }));
+      return (
+        <CartaoEu {...comum} naoSelecionavel={favTotal === 0} cor="var(--amarelo)" titulo="★ Meus favoritos" duplo={() => ir('descobrir')}>
+          {favTotal === 0 ? (
+            <div><p style={{ fontSize: '.85rem', fontWeight: 600 }}>Nada aqui ainda. Adicionar?</p><button className="escuro" style={{ marginTop: 8 }} onClick={() => ir('descobrir')}>Ir para Descobrir</button></div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+                {[['todas', 'Todas'], ['livros', 'Livros'], ['musicas', 'Músicas'], ['filmes', 'Vale a pena ver']].map(([k, n]) => <button key={k} onClick={() => setFiltroFav(k)} style={{ borderRadius: 999, padding: '6px 12px', fontSize: 11.5, fontWeight: 700, background: filtroFav === k ? '#303044' : 'rgba(255,255,255,.55)', color: filtroFav === k ? '#fff' : '#303044' }}>{n}</button>)}
+              </div>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {lista.length === 0 && <small>Nada nesta categoria.</small>}
+                {lista.map((f) => <div key={`${f.cat}${f.id}`} style={{ background: 'rgba(255,255,255,.75)', borderRadius: 16, padding: '10px 14px' }}><div style={{ fontSize: '.8rem', fontWeight: 800 }}>{f.titulo}</div><small style={{ opacity: .7 }}>{ROTULO_FAV[f.cat]}{f.autor ? ` · ${f.autor}` : f.ano ? ` · ${f.ano}` : ''}</small></div>)}
+              </div>
+            </>
+          )}
+        </CartaoEu>
+      );
+    }
+    if (id === 'biblia') {
+      const ano = biblia?.ano ?? new Date().getFullYear();
+      const part = biblia?.participando;
+      const concl = resumo.temporadaAtual?.concluidos?.length ?? 0;
+      return (
+        <CartaoEu {...comum} naoSelecionavel={!part} cor="var(--amarelo)" titulo={`Bíblia em ${ano}`} sub={!biblia ? ' ' : part ? `${biblia.meu.lidos} de ${biblia.meu.total} capítulos` : 'Você ainda não participa'} duplo={() => abrirClube('ano')}
+          direita={part && (
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>
+              <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#303044', color: '#fff', fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{String(concl).padStart(2, '0')}</span>
+              <span style={{ width: 84, height: 24, borderRadius: 12, background: 'rgba(255,255,255,.6)', position: 'relative', overflow: 'hidden' }}>
+                <span style={{ position: 'absolute', inset: 0, width: `${Math.max(biblia.meu.percentual, 14)}%`, background: 'var(--turquesa)', borderRadius: 12 }} />
+                <span style={{ position: 'absolute', left: 8, top: 4, fontSize: 10.5, fontWeight: 800 }}>{biblia.meu.percentual}%</span>
+              </span>
+            </span>
+          )}>
+          {part ? (
+            <div>
+              <div style={{ background: 'rgba(255,255,255,.6)', height: 14, borderRadius: 7 }}><div style={{ background: 'var(--turquesa)', height: 14, borderRadius: 7, width: `${biblia.meu.percentual}%` }} /></div>
+              <div style={{ fontSize: '.8rem', fontWeight: 700, marginTop: 10, lineHeight: 1.7 }}>{plural(biblia.meu.lidos, 'capítulo lido', 'capítulos lidos')}<br />{plural(concl, 'livro lido', 'livros lidos')}</div>
+              <div style={{ fontSize: 11, opacity: .65, marginTop: 6 }}>Toque duas vezes para entrar no clube.</div>
+            </div>
+          ) : (
+            <div><p style={{ fontSize: '.85rem', fontWeight: 600 }}>Quer participar do clube Bíblia em {ano}?</p><button className="escuro" style={{ marginTop: 8 }} onClick={async () => { await chamar('/clubes/biblia-em-1-ano/participar', { method: 'POST' }); avisar('Bem-vinda ao clube!'); abrirClube('ano'); carregar(); }}>Quero participar</button></div>
+          )}
+        </CartaoEu>
+      );
+    }
+    if (id === 'rank-frequencia' || id === 'rank-livros') return cartaoRanking(id);
+    const c = clubes.find((x) => `clube-${x.id}` === id);
+    if (!c) return null;
+    const pos = posDe(c.ranking);
+    return (
+      <CartaoEu {...comum} cor={c.cor || COR_CLUBE[c.id % COR_CLUBE.length]} titulo={c.nome} sub={pos ? `Você está em ${pos}º lugar` : 'Sem posição ainda'} duplo={() => abrirClube(c.id)}>
+        {c.ranking.length === 0 ? <small>Ninguém no ranking ainda.</small> : c.ranking.slice(0, 5).map((x) => <div key={x.username} className="linha-entre" style={{ fontSize: '.75rem', fontWeight: 700, padding: '4px 0' }}><span>{x.posicao}º {x.nome}{x.eu ? ' (Você)' : ''}</span><span>{x.valor} {unid(x.valor, c.tipo === 'frequencia' ? 'dias' : 'cap.')}</span></div>)}
+        <div style={{ fontSize: 11, opacity: .65, marginTop: 8 }}>Toque duas vezes para entrar no clube.</div>
+      </CartaoEu>
+    );
+  }
 
   return (
     <>
       <div className="linha-entre" style={{ alignItems: 'flex-start' }}>
         <div><h1>Oi, {usuario.nome.split(' ')[0]}!</h1><small style={{ fontWeight: 500 }}>Eu · Diário</small></div>
-        <button className="redondo" onClick={() => setEscolhendo(!escolhendo)} aria-label="Compartilhar"><Icone nome="compartilhar" tam={17} traco={2.1} /></button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="redondo" onClick={() => setModo(modo === 'ordenar' ? null : 'ordenar')} aria-label="Reorganizar cartões" style={modo === 'ordenar' ? { background: 'var(--lima)', color: '#303044' } : undefined}>⇅</button>
+          <button className="redondo" onClick={() => setModo(modo === 'compartilhar' ? null : 'compartilhar')} aria-label="Compartilhar" style={modo === 'compartilhar' ? { background: 'var(--lima)', color: '#303044' } : undefined}><Icone nome="compartilhar" tam={17} traco={2.1} /></button>
+        </div>
       </div>
-      {escolhendo && (
+      {modo === 'compartilhar' && (
         <div className="sobre linha-entre" style={{ background: 'var(--lavanda)', borderRadius: 16, padding: 14 }}>
-          <span style={{ fontSize: '.75rem', fontWeight: 700 }}>Toque nos + para montar seu Story</span>
+          <span style={{ fontSize: '.75rem', fontWeight: 700 }}>Toque nos + dos cartões que quer mostrar</span>
           <button className="lima" style={{ width: 'auto', padding: '6px 14px', fontSize: '.75rem' }} onClick={() => setStory(true)}>Gerar arte</button>
         </div>
       )}
-      {story && <StoryModal itens={itensStory} fechar={() => { setStory(false); setEscolhendo(false); }} />}
+      {modo === 'ordenar' && (
+        <div className="sobre linha-entre" style={{ background: 'var(--lavanda)', borderRadius: 16, padding: 14 }}>
+          <span style={{ fontSize: '.75rem', fontWeight: 700 }}>Use as setas para mudar a ordem dos cartões</span>
+          <button className="lima" style={{ width: 'auto', padding: '6px 14px', fontSize: '.75rem' }} onClick={() => setModo(null)}>Pronto</button>
+        </div>
+      )}
+      {story && <StoryModal sel={escolhidos.length ? escolhidos : ['dias']} dados={dadosStory} fechar={() => { setStory(false); setModo(null); }} />}
 
       <div className="grade2">
         <button className="acao-leitura" style={{ background: 'var(--menta)' }} onClick={euLi}>
@@ -2145,26 +2607,22 @@ function Leitura({ usuario, irLog }) {
               return <div key={i}><div className={`bolha ${lido ? 'lido' : ''} ${isoDe(d) === hojeIso() ? 'hoje' : ''}`} style={lido ? { background: CORES_DIA[i] } : undefined}>{lido ? '✓' : ''}</div>{SEMANA[i]}</div>;
             })}
           </div>
-        ) : <Calendario versao={versao} />}
+        ) : (
+          <>
+            <Calendario versao={versao} editavel={editandoCal} aoEditar={() => window.dispatchEvent(new Event('leitura-registrada'))} />
+            <div style={{ textAlign: 'right', marginTop: 4 }}>
+              <button className="sutil" style={{ fontSize: 11, opacity: .8, padding: '2px 4px' }} onClick={() => { setEditandoCal(!editandoCal); if (!editandoCal) avisar('Toque em um dia para marcar ou desmarcar'); }}>{editandoCal ? 'concluir edição' : 'editar'}</button>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="grade2">
-        <div className="pastel" style={{ position: 'relative', background: 'var(--menta)' }}>{marca('dias')}<div className="numero">{resumo.diasLidos}</div><div className="sub-numero">dias lidos</div></div>
-        <div className="pastel" style={{ position: 'relative', background: 'var(--lavanda)' }}>{marca('capitulos')}<div className="numero">{resumo.capitulosLidos}</div><div className="sub-numero">capítulos</div></div>
+        <div className="pastel" style={{ position: 'relative', background: 'var(--menta)' }}>{marcaSimples('dias')}<div className="numero">{resumo.diasLidos}</div><div className="sub-numero">{resumo.diasLidos === 1 ? 'dia lido' : 'dias lidos'}</div></div>
+        <div className="pastel" style={{ position: 'relative', background: 'var(--lavanda)' }}>{marcaSimples('capitulos')}<div className="numero">{resumo.capitulosLidos}</div><div className="sub-numero">{resumo.capitulosLidos === 1 ? 'capítulo' : 'capítulos'}</div></div>
       </div>
 
-      <button className="pastel" style={{ background: 'var(--turquesa)', cursor: 'pointer' }} onClick={() => ir('missoes')}>
-        <span className="linha-entre">
-          <span style={{ fontSize: '.9rem', fontWeight: 800 }}>Missões</span>
-          <span className="mini-badges">
-            <span style={{ background: '#f4c9d8' }}><Icone nome="coracao" tam={13} /></span>
-            <span style={{ background: '#e9dfff' }}><Icone nome="blog" tam={13} /></span>
-            <span style={{ background: '#bfe3ec' }}><Icone nome="sol" tam={13} /></span>
-          </span>
-        </span>
-      </button>
-
-      <Rankings />
+      {ordem.map((id) => cartao(id))}
 
       <details className="cartao-rank cartao">
         <summary>Minha leitura · Bíblia {resumo.percentualBiblia}%</summary>
@@ -2266,86 +2724,40 @@ function TelaLog({ usuario, voltar }) {
 }
 
 const ROTULO_PERIODO = { semana: 'Semana', mes: 'Mês', ano: 'Ano' };
-function RankingCard({ tipo, titulo, opt, mudar }) {
-  const [periodo, setPeriodo] = React.useState('semana');
-  const [d, setD] = React.useState(null);
-  React.useEffect(() => { chamar(`/rankings/${tipo}?periodo=${periodo}`).then((r) => setD(r.ok ? r.dados : null)); }, [tipo, periodo, opt]);
-  const participa = opt ? opt[tipo] : true;
-  const pos = d?.minhaPosicao?.posicao ?? d?.podio?.find((x) => x.eu)?.posicao;
-  const unidade = tipo === 'frequencia' ? 'dia(s)' : 'cap.';
-  return (
-    <details className="cartao-rank cartao">
-      <summary>
-        <div style={{ fontSize: '.9rem', fontWeight: 800 }}>{titulo}</div>
-        <small>{pos ? `Você está em ${pos}º` : 'Sem posição ainda'} · {participa ? 'Participando' : 'Oculto'}</small>
-      </summary>
-      <div className="miolo-rank">
-        <div className="pill-grupo" style={{ gridTemplateColumns: 'repeat(3, 1fr)', marginBottom: 10 }}>
-          {Object.entries(ROTULO_PERIODO).map(([k, n]) => <button key={k} className={periodo === k ? 'sel' : ''} onClick={() => setPeriodo(k)}>{n}</button>)}
-        </div>
-        {d && (
-          <>
-            <small>{brDeIso(d.inicio)} a {brDeIso(d.fim)} {d.aberto ? '(em andamento)' : '(encerrado)'} · Meu total: <b>{d.meuValor}</b></small>
-            {d.oculto ? <p style={{ marginTop: 8 }}>O ranking anual aparece em 1º de janeiro. Os seus totais ficam sempre visíveis.</p> : (
-              <div style={{ marginTop: 8 }}>
-                {d.podio.length === 0 && <p>Ninguém no ranking neste período ainda.</p>}
-                {d.podio.map((x) => <div key={x.username} className="linha-entre" style={{ fontSize: '.75rem', fontWeight: 700, padding: '4px 0' }}><span>{x.posicao}º {x.nome}{x.eu ? ' (Você)' : ''}</span><span>{x.valor} {unidade}</span></div>)}
-                {d.minhaPosicao && d.minhaPosicao.posicao > 3 && <div className="linha-entre" style={{ fontSize: '.75rem', fontWeight: 800 }}><span>{d.minhaPosicao.posicao}º Você</span><span>{d.minhaPosicao.valor} {unidade}</span></div>}
-                {!d.aberto && d.destaque?.length > 0 && <small>Destaque: {d.destaque.join(', ')}</small>}
-              </div>
-            )}
-          </>
-        )}
-        {opt && <button style={{ width: '100%', marginTop: 10, borderRadius: 12, padding: 8 }} onClick={() => mudar(tipo, !participa)}>{participa ? 'Ocultar minha participação' : 'Participar deste ranking'}</button>}
-      </div>
-    </details>
-  );
-}
-
-function Rankings() {
-  const [opt, setOpt] = React.useState(null);
-  React.useEffect(() => { chamar('/rankings/participacao').then((r) => r.ok && setOpt(r.dados)); }, []);
-  async function mudar(campo, valor) {
-    const novo = { ...opt, [campo]: valor };
-    setOpt(novo);
-    await chamar('/rankings/participacao', { method: 'PUT', body: novo });
-  }
-  return (
-    <>
-      <RankingCard tipo="frequencia" titulo="Ranking global de Frequência" opt={opt} mudar={mudar} />
-      <RankingCard tipo="livros" titulo="Ranking global de Livros" opt={opt} mudar={mudar} />
-    </>
-  );
-}
-
 function Timer({ t, setT, voltar }) {
   const total = Math.max(1, t.min) * 60;
   const mm = String(Math.floor(t.resta / 60)).padStart(2, '0');
   const ss = String(t.resta % 60).padStart(2, '0');
   const r = 112;
   const circ = 2 * Math.PI * r;
-  const offset = circ * (1 - Math.min(1, Math.max(0, t.resta / total)));
+  const progresso = Math.min(1, Math.max(0, t.resta / total));
+  const offset = circ * (1 - progresso);
   const definir = (v) => { const m = Math.min(180, Math.max(1, parseInt(v, 10) || 1)); setT({ min: m, resta: m * 60, rodando: false }); };
+  const alternar = () => setT({ ...t, resta: t.resta <= 0 ? total : t.resta, rodando: !t.rodando });
+  const terminou = t.resta <= 0;
+  const legenda = terminou ? 'Tempo concluído. Que bom! 🙏' : t.rodando ? 'Respire e fique presente.' : t.resta < total ? 'Em pausa' : 'Reserve esse tempo para Deus';
   return (
     <div className="tela">
       <Cab titulo="Timer" voltar={voltar} />
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
-        <div style={{ position: 'relative', width: 256, height: 256, filter: 'drop-shadow(0 12px 24px rgba(143, 168, 232, .35))' }}>
-          <svg viewBox="0 0 256 256" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
-            <circle cx="128" cy="128" r={r} fill="none" stroke="rgba(143,168,232,.18)" strokeWidth="6" />
-            <circle cx="128" cy="128" r={r} fill="none" stroke="#8fa8e8" strokeWidth="6" strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={offset} style={{ transition: 'stroke-dashoffset .8s linear' }} />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '10px 0 4px' }}>
+        <div style={{ position: 'relative', width: 276, height: 276, borderRadius: '50%', background: 'radial-gradient(circle at 50% 38%, var(--cartao) 0%, color-mix(in srgb, var(--lavanda) 45%, var(--cartao)) 100%)', boxShadow: '0 24px 50px -22px rgba(143,168,232,.6), inset 0 0 0 1px var(--linha)' }}>
+          <svg viewBox="0 0 256 256" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)', position: 'absolute', inset: 0 }}>
+            <defs><linearGradient id="anel" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#8fa8e8" /><stop offset="55%" stopColor="#b99af7" /><stop offset="100%" stopColor="#75d6b0" /></linearGradient></defs>
+            <circle cx="128" cy="128" r={r} fill="none" stroke="rgba(143,168,232,.2)" strokeWidth="8" />
+            <circle cx="128" cy="128" r={r} fill="none" stroke="url(#anel)" strokeWidth="8" strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={offset} style={{ transition: 'stroke-dashoffset .8s linear' }} />
           </svg>
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-            <span style={{ fontSize: 46, fontWeight: 300, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{mm}:{ss}</span>
-            <button className="redondo g" style={{ background: 'transparent' }} onClick={() => setT({ ...t, resta: t.resta <= 0 ? total : t.resta, rodando: !t.rodando })} aria-label={t.rodando ? 'Pausar' : 'Iniciar'}>
-              <Icone nome={t.rodando ? 'pausa' : 'play'} tam={22} traco={1.8} />
-            </button>
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            <span style={{ fontFamily: "'Fraunces Variable', Georgia, serif", fontSize: 58, fontWeight: 400, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums', lineHeight: 1, color: 'var(--tinta)' }}>{mm}<span style={{ opacity: t.rodando ? .35 : 1, transition: 'opacity .4s' }}>:</span>{ss}</span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--suave)', maxWidth: 150, textAlign: 'center' }}>{legenda}</span>
           </div>
         </div>
+        <button onClick={alternar} aria-label={t.rodando ? 'Pausar' : 'Iniciar'} style={{ marginTop: -26, width: 64, height: 64, borderRadius: '50%', background: 'var(--lima)', color: '#303044', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 14px 24px -10px rgba(120,135,30,.55), 0 0 0 6px var(--fundo)', zIndex: 2 }}>
+          <Icone nome={t.rodando ? 'pausa' : 'play'} tam={26} traco={2.2} />
+        </button>
       </div>
-      <div className="cartao">
+      <div className="cartao g" style={{ marginTop: 22 }}>
         <div className="grade2" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: 12 }}>
-          {[5, 10, 15, 20].map((m) => <button key={m} style={{ borderRadius: 12, background: t.min === m ? 'var(--lima)' : 'var(--leve)', color: '#303044' }} onClick={() => definir(m)}>{m}m</button>)}
+          {[5, 10, 15, 20].map((m) => <button key={m} style={{ borderRadius: 14, background: t.min === m ? 'var(--lavanda)' : 'var(--leve)', color: t.min === m ? '#303044' : 'var(--tinta)', fontWeight: 800, boxShadow: t.min === m ? '0 6px 14px -8px rgba(143,168,232,.9)' : 'none' }} onClick={() => definir(m)}>{m}m</button>)}
         </div>
         <div className="linha-entre">
           <label style={{ margin: 0, flex: 'none' }}>Personalizado (min):</label>
@@ -2408,7 +2820,12 @@ function Missoes({ voltar }) {
   return (
     <div className="tela">
       <Cab titulo="Missões" voltar={voltar} />
-      <div style={{ textAlign: 'center', padding: '8px 12px' }}>
+      <div style={{ textAlign: 'center', padding: '8px 12px', paddingTop: (atual || proposta) && !concluida ? 34 : 8, position: 'relative' }}>
+        {!concluida && (atual || proposta) && (atual?.categoria || proposta?.categoria) && (
+          <span title="Tipo de missão" style={{ position: 'absolute', top: 0, right: 0, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 10.5, fontWeight: 700, color: 'var(--suave)', background: 'var(--leve)', padding: '3px 10px 3px 4px', borderRadius: 999 }}>
+            <img src={`/badges/${atual?.categoria || proposta?.categoria}-1.webp`} alt="" style={{ width: 18, height: 18, borderRadius: '50%' }} />{atual?.rotuloCategoria || proposta?.rotuloCategoria}
+          </span>
+        )}
         {concluida ? (
           <>
             {badge && <div className="nova-moeda" style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}><img src={`/badges/${badge.categoria}-${badge.marco}.webp`} alt="" style={{ width: 140, height: 140, borderRadius: '50%' }} /></div>}
@@ -2437,7 +2854,7 @@ function Missoes({ voltar }) {
         {msg && (atual || proposta) && <p className="erro" style={{ marginTop: 8 }}>{msg}</p>}
       </div>
       <div style={{ borderTop: '1px solid var(--linha)', paddingTop: 16 }}>
-        <h3 style={{ marginBottom: 12 }}>Badges de Missões</h3>
+        <h3 style={{ marginBottom: 12 }}>Conquistas</h3>
         <div className="grade3" style={{ textAlign: 'center' }}>
           {porCategoria.map((b) => (
             <button key={b.cat} className={`badge-cena ${b.conquistada ? '' : 'trancada'}`}
@@ -2461,35 +2878,47 @@ const FLUTUANTES = [
 ];
 const REFS_PADRAO = ['Filipenses 4:6–7', 'Salmos 23', 'João 15:1–8', 'Romanos 8:28', 'Mateus 6:25–34', 'Isaías 41:10', 'Provérbios 3:5–6'];
 
+const POOL_REFS = ['Gênesis 1', 'Salmos 23', 'João 3', 'Romanos 8', 'Mateus 5', 'Isaías 40', 'Filipenses 4', 'Provérbios 3', 'Lucas 15', 'Atos 2', 'Hebreus 11', 'Tiago 1', '1 Coríntios 13', 'Salmos 91', 'Josué 1', 'Efésios 6', 'Marcos 4', 'Apocalipse 21', 'Rute 1', 'Daniel 3', 'Êxodo 14', 'Salmos 121', 'Mateus 6', 'Colossenses 3', 'Gálatas 5', '2 Timóteo 1', 'Neemias 8', 'Lamentações 3'];
+const CORES_FLUT = ['#8e82c9', '#7f9e8d', '#90a2d4', '#a99ce0', '#c48aa6', '#b59a4c'];
+const sorteioDe = (lista) => lista[Math.floor(Math.random() * lista.length)];
+
 function OQueLer({ voltar }) {
   const [ref, setRef] = React.useState('');
   const [flut, setFlut] = React.useState(REFS_PADRAO);
   const [embaralhando, setEmbaralhando] = React.useState(false);
   const [sorteou, setSorteou] = React.useState(false);
   const [msg, setMsg] = React.useState('');
+  const [mistura, setMistura] = React.useState(null); // palavras espalhadas durante o embaralhamento
+  const [centro, setCentro] = React.useState('');
+  const rodada = React.useRef(null);
+  React.useEffect(() => () => clearInterval(rodada.current), []);
+  const espalhar = () => Array.from({ length: 16 }, () => ({ t: sorteioDe(POOL_REFS), top: `${4 + Math.random() * 84}%`, left: `${-2 + Math.random() * 76}%`, size: 13 + Math.random() * 13, rot: Math.round(Math.random() * 60 - 30), cor: sorteioDe(CORES_FLUT), peso: Math.random() > .5 ? 700 : 600 }));
   async function sortear() {
-    setEmbaralhando(true); setMsg('');
-    const [r] = await Promise.all([chamar('/ferramentas/o-que-ler', { method: 'POST' }), new Promise((ok) => setTimeout(ok, 750))]);
-    setEmbaralhando(false);
+    setEmbaralhando(true); setMsg(''); setSorteou(false);
+    setMistura(espalhar()); setCentro(sorteioDe(POOL_REFS));
+    clearInterval(rodada.current);
+    rodada.current = setInterval(() => { setMistura(espalhar()); setCentro(sorteioDe(POOL_REFS)); }, 150);
+    const [r] = await Promise.all([chamar('/ferramentas/o-que-ler', { method: 'POST' }), new Promise((ok) => setTimeout(ok, 1700))]);
+    clearInterval(rodada.current);
+    setMistura(null); setEmbaralhando(false);
     if (r.ok) { setRef(r.dados.referencia); if (r.dados.flutuantes?.length) setFlut(r.dados.flutuantes); setSorteou(true); } else setMsg(r.dados.erro || 'Erro.');
   }
   return (
     <div className="tela">
       <Cab titulo="O que ler hoje?" voltar={voltar} />
       <div className="palco-ler">
-        {FLUTUANTES.map(([top, left, size, cor, peso], i) => {
-          const dx = (i % 2 === 0 ? 1 : -1) * 28;
-          const dy = (i % 3 === 0 ? -1 : 1) * 22;
-          return <span key={i} className="flut" style={{ top, left, fontSize: size, color: cor, fontWeight: peso, opacity: embaralhando ? 0.78 : 0.32, transform: embaralhando ? `translate(${dx}px, ${dy}px) rotate(${i % 2 === 0 ? 6 : -6}deg)` : 'none' }}>{flut[i % flut.length]}</span>;
-        })}
+        {mistura
+          ? mistura.map((p, i) => <span key={i} className="flut flut-misturando" style={{ top: p.top, left: p.left, fontSize: p.size, color: p.cor, fontWeight: p.peso, opacity: .7, transform: `rotate(${p.rot}deg)` }}>{p.t}</span>)
+          : FLUTUANTES.map(([top, left, size, cor, peso], i) => <span key={i} className="flut" style={{ top, left, fontSize: size, color: cor, fontWeight: peso, opacity: 0.32 }}>{flut[i % flut.length]}</span>)}
         <div style={{ position: 'relative', zIndex: 1, textAlign: 'center', color: '#303044' }}>
+          {embaralhando && <div style={{ fontSize: '1.9rem', fontWeight: 800, marginBottom: 20, opacity: .55, filter: 'blur(1.2px)', minHeight: 44 }}>{centro}</div>}
           {sorteou && !embaralhando && (
             <>
-              <div style={{ fontSize: '1.9rem', fontWeight: 800, marginBottom: 4 }}>{ref}</div>
+              <div className="nova-moeda" style={{ fontSize: '1.9rem', fontWeight: 800, marginBottom: 4 }}>{ref}</div>
               <div style={{ fontSize: '.75rem', fontWeight: 600, color: '#5e5e76', marginBottom: 16 }}>Abra na sua Bíblia</div>
             </>
           )}
-          <button disabled={embaralhando} onClick={sortear} style={{ background: '#fff', color: '#303044', border: '1.5px solid #d9e85b', boxShadow: '0 8px 20px -10px rgba(48,48,68,.18)', padding: '12px 32px', fontWeight: 800, fontSize: '.85rem' }}>{embaralhando ? 'Embaralhando...' : sorteou ? 'Sortear novamente?' : 'Sortear'}</button>
+          <button disabled={embaralhando} onClick={sortear} style={{ background: '#fff', color: '#303044', border: '1.5px solid #d9e85b', boxShadow: '0 8px 20px -10px rgba(48,48,68,.18)', padding: '12px 32px', fontWeight: 800 }}>{embaralhando ? 'Embaralhando...' : sorteou ? 'Sortear de novo' : 'Sortear'}</button>
           {msg && <p className="erro" style={{ marginTop: 8 }}>{msg}</p>}
         </div>
       </div>
@@ -2545,6 +2974,14 @@ function TelaPerfil({ usuario, aoMudar, sair, voltar, admAberto, setAdmAberto })
       <div className="cartao g linha-entre" style={{ justifyContent: 'flex-start', gap: 14 }}>
         <div className="redondo avatar" style={{ width: 56, height: 56, fontSize: '1.25rem', background: corDoAvatar(usuario.nome) }}>{usuario.nome.trim()[0]?.toUpperCase()}</div>
         <div><div style={{ fontSize: '1rem', fontWeight: 800 }}>{usuario.nome}</div><small>@{usuario.username}{usuario.papel === 'admin' ? ' · administração' : ''}</small></div>
+      </div>
+      <div style={{ display: 'grid', gap: 10 }}>
+        <a className="pastel c-lavanda botao-grande" href="https://euescrevi.com/faq/" target="_blank" rel="noopener noreferrer" style={{ padding: '16px 20px' }}>
+          <span><span style={{ display: 'block', fontSize: '.95rem', fontWeight: 800 }}>Perguntas frequentes e Ajuda</span><small style={{ opacity: .75, fontWeight: 600 }}>Como usar, regras e contato</small></span><span style={{ fontSize: '1.2rem' }}>›</span>
+        </a>
+        <a className="pastel c-menta botao-grande" href="https://euescrevi.com/sobre/" target="_blank" rel="noopener noreferrer" style={{ padding: '16px 20px' }}>
+          <span><span style={{ display: 'block', fontSize: '.95rem', fontWeight: 800 }}>Sobre o Eu escrevi</span><small style={{ opacity: .75, fontWeight: 600 }}>Como tudo começou e por quê</small></span><span style={{ fontSize: '1.2rem' }}>›</span>
+        </a>
       </div>
       <div className="cartao g linhas" style={{ padding: 0, overflow: 'hidden' }}>
         <button onClick={() => setTema(tema === 'escuro' ? 'claro' : 'escuro')}><span>Aparência</span><span>{tema === 'escuro' ? '🌙 Escuro' : '☀️ Claro'}</span></button>

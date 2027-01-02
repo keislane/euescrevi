@@ -62,12 +62,18 @@ export async function membrosDoClube(clubId: number) {
   return r.map((x) => ({ id: Number(x.id), nome: x.display_name as string, username: x.username as string, papel: x.papel as 'admin' | 'coadmin' | 'membro', entrou: x.entrou as string }));
 }
 
-async function capitulosDoLivro(clube: Clube): Promise<number> {
-  const [r] = await getPool().query<RowDataPacket[]>('SELECT capitulos FROM bible_book_lists WHERE book_id = ? AND lista = ?', [clube.livro, clube.lista]);
-  return Number(r[0]?.capitulos ?? 0);
+/** Livros do clube (de 1 a 4), na ordem escolhida, com o número de capítulos de cada um. */
+export async function livrosDoClube(clube: Clube): Promise<Array<{ id: number; nome: string; capitulos: number }>> {
+  const [r] = await getPool().query<RowDataPacket[]>(
+    `SELECT b.id, b.nome, l.capitulos
+       FROM club_books cb JOIN bible_books b ON b.id = cb.book_id JOIN bible_book_lists l ON l.book_id = b.id AND l.lista = ?
+      WHERE cb.club_id = ? ORDER BY cb.ordem`,
+    [clube.lista, clube.id],
+  );
+  return r.map((x) => ({ id: Number(x.id), nome: x.nome as string, capitulos: Number(x.capitulos) }));
 }
 
-/** Desempenho de cada membro: dias lidos no período (frequência) ou capítulos do livro (livros). */
+/** Desempenho de cada membro: dias lidos no período (frequência) ou capítulos dos livros (livros). */
 export async function desempenhoDoClube(clube: Clube): Promise<Map<number, Desempenho>> {
   const saida = new Map<number, Desempenho>();
   if (clube.tipo === 'frequencia') {
@@ -80,17 +86,26 @@ export async function desempenhoDoClube(clube: Clube): Promise<Map<number, Desem
     for (const x of r) saida.set(Number(x.user_id), { valor: Number(x.n) });
     return saida;
   }
-  const total = await capitulosDoLivro(clube);
+  const livros = await livrosDoClube(clube);
+  if (livros.length === 0) return saida;
+  // Cada (livro, capítulo) vira um número único em uma fila só: os capítulos de todos os livros juntos.
+  const inicioDoLivro = new Map<number, { base: number; capitulos: number }>();
+  let total = 0;
+  for (const l of livros) { inicioDoLivro.set(l.id, { base: total, capitulos: l.capitulos }); total += l.capitulos; }
   const [r] = await getPool().query<RowDataPacket[]>(
-    `SELECT m.user_id, r.chapter, DATE_FORMAT(MIN(r.read_on), '%Y-%m-%d') AS primeira
+    `SELECT m.user_id, r.book_id, r.chapter, DATE_FORMAT(MIN(r.read_on), '%Y-%m-%d') AS primeira
        FROM club_members m
-       JOIN readings r ON r.user_id = m.user_id AND r.book_id = ?
+       JOIN readings r ON r.user_id = m.user_id AND r.book_id IN (?)
         AND r.read_on BETWEEN GREATEST(m.joined_on, ?) AND ?
-      WHERE m.club_id = ? GROUP BY m.user_id, r.chapter`,
-    [clube.livro, clube.inicio, clube.fim, clube.id],
+      WHERE m.club_id = ? GROUP BY m.user_id, r.book_id, r.chapter`,
+    [livros.map((l) => l.id), clube.inicio, clube.fim, clube.id],
   );
   return desempenhoLivros(
-    r.map((x) => ({ user: Number(x.user_id), capitulo: Number(x.chapter), primeira: x.primeira as string })),
+    r.flatMap((x) => {
+      const livro = inicioDoLivro.get(Number(x.book_id));
+      const cap = Number(x.chapter);
+      return livro && cap >= 1 && cap <= livro.capitulos ? [{ user: Number(x.user_id), capitulo: livro.base + cap, primeira: x.primeira as string }] : [];
+    }),
     total,
   );
 }

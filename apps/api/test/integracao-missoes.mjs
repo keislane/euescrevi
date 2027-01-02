@@ -15,7 +15,7 @@ assert.equal((await pedir('/missoes/atual', { cookie: ana.cookie })).dados.missa
 async function ciclo(cookie) {
   const s = await pedir('/missoes/sortear', { metodo: 'POST', cookie, corpo: {} });
   ok(s);
-  assert.ok(s.dados.proposta.texto && !('categoria' in s.dados.proposta), 'a categoria não aparece na proposta');
+  assert.ok(s.dados.proposta.texto && s.dados.proposta.rotuloCategoria, 'a proposta mostra o tipo (categoria) da missão');
   const a = await pedir('/missoes/aceitar', { metodo: 'POST', cookie, corpo: { id: s.dados.proposta.id } });
   ok(a, 201);
   ok(await pedir('/missoes/aceitar', { metodo: 'POST', cookie, corpo: { id: s.dados.proposta.id } }), 409);

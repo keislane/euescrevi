@@ -186,6 +186,13 @@ leituras.get('/dias', async (c) => {
 leituras.get('/resumo', async (c) => {
   const u = c.get('usuario');
   const lista = await listaDe(u);
+  const hojeIso = hojeBrasilia();
+  const dow = (new Date(`${hojeIso}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const inicioSemana = new Date(Date.parse(`${hojeIso}T00:00:00Z`) - dow * 86_400_000).toISOString().slice(0, 10);
+  const [noMes, naSemana] = await Promise.all([
+    getPool().query<RowDataPacket[]>('SELECT COUNT(DISTINCT book_id, chapter) AS n FROM readings WHERE user_id = ? AND read_on BETWEEN ? AND ?', [u.id, `${hojeIso.slice(0, 8)}01`, hojeIso]),
+    getPool().query<RowDataPacket[]>('SELECT COUNT(DISTINCT book_id, chapter) AS n FROM readings WHERE user_id = ? AND read_on BETWEEN ? AND ?', [u.id, inicioSemana, hojeIso]),
+  ]);
   const [dias, unicos, porAno] = await Promise.all([
     getPool().query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM reading_days WHERE user_id = ?', [u.id]),
     getPool().query<RowDataPacket[]>('SELECT book_id, chapter FROM readings WHERE user_id = ? GROUP BY book_id, chapter', [u.id]),
@@ -209,6 +216,8 @@ leituras.get('/resumo', async (c) => {
   return c.json({
     diasLidos: Number(dias[0][0]?.n ?? 0),
     capitulosLidos: progresso.reduce((s, p) => s + p.lidos, 0),
+    capitulosMes: Number(noMes[0][0]?.n ?? 0),
+    capitulosSemana: Number(naSemana[0][0]?.n ?? 0),
     percentualBiblia: percentualBiblia(progresso, lista),
     lista: u.lista,
     temporadaAtual: { ano: anoAtual, concluidos: livrosConcluidos(naTemporada, lista, anoAtual) },

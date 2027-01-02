@@ -150,4 +150,17 @@ ok(await pedir(`/clubes/${MU}/mural/${po.dados.id}/reacao`, { metodo: 'PUT', coo
 assert.equal((await pedir(`/clubes/${MU}/mural`, { cookie: bia.cookie })).dados.posts[0].reacoes['🎉'], 0);
 ok(await pedir(`/clubes/${MU}/mural/${po.dados.id}`, { metodo: 'DELETE', cookie: bia.cookie }));
 assert.equal((await pedir(`/clubes/${MU}/mural`, { cookie: bia.cookie })).dados.posts.length, 0);
+
+// Clube com vários livros (até 4): o ranking soma os capítulos de todos
+const multi = await pedir('/clubes', { metodo: 'POST', cookie: ana.cookie, corpo: { nome: 'Dois livrinhos', privacidade: 'privado', tipo: 'livros', livros: [31, 57], dias: 5, cor: '#e9dfff' } });
+ok(multi, 201);
+assert.equal((await pedir('/clubes', { metodo: 'POST', cookie: ana.cookie, corpo: { nome: 'Cinco', privacidade: 'privado', tipo: 'livros', livros: [31, 57, 63, 64, 65], dias: 5 } })).status, 400);
+let dm = await pedir('/clubes/' + multi.dados.id, { cookie: ana.cookie });
+ok(dm);
+assert.equal(dm.dados.clube.livros.length, 2);
+assert.equal(dm.dados.clube.capitulos, 2);
+ok(await pedir('/leituras', { metodo: 'POST', cookie: ana.cookie, corpo: { livro: 57, capitulos: [1] } }));
+dm = await pedir('/clubes/' + multi.dados.id, { cookie: ana.cookie });
+assert.equal(dm.dados.ranking[0].valor >= 1, true);
+assert.equal(dm.dados.ranking[0].concluiuEm === null || typeof dm.dados.ranking[0].concluiuEm === 'string', true);
 console.log('Clubes OK');

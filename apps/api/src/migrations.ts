@@ -5,6 +5,8 @@ export interface Migracao {
   statements: string[];
 }
 
+import { MISSOES_NOVAS } from './missoes-novas.js';
+
 const TABELA = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
 export const MIGRACOES: Migracao[] = [
@@ -646,5 +648,27 @@ export const MIGRACOES: Migracao[] = [
          CONSTRAINT fk_bl_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
        ) ${TABELA}`,
     ],
+  },
+  {
+    id: '020_livros_do_clube',
+    statements: [
+      // Clube de livros com até 4 livros (ex.: os quatro Evangelhos). clubs.book_id guarda o primeiro, por compatibilidade.
+      `CREATE TABLE IF NOT EXISTS club_books (
+         club_id BIGINT UNSIGNED NOT NULL,
+         book_id SMALLINT UNSIGNED NOT NULL,
+         ordem TINYINT UNSIGNED NOT NULL,
+         PRIMARY KEY (club_id, book_id),
+         CONSTRAINT fk_cb_club FOREIGN KEY (club_id) REFERENCES clubs (id) ON DELETE CASCADE,
+         CONSTRAINT fk_cb_book FOREIGN KEY (book_id) REFERENCES bible_books (id)
+       ) ${TABELA}`,
+      `INSERT IGNORE INTO club_books (club_id, book_id, ordem) SELECT id, book_id, 0 FROM clubs WHERE book_id IS NOT NULL`,
+    ],
+  },
+  {
+    id: '021_novas_missoes',
+    // Só entram as que ainda não existem (o texto identifica a proposta).
+    statements: MISSOES_NOVAS.map(
+      ([categoria, texto]) => `INSERT INTO missions (categoria, texto) SELECT '${categoria}', '${texto.replace(/'/g, "''")}' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM missions WHERE texto = '${texto.replace(/'/g, "''")}')`,
+    ),
   },
 ];

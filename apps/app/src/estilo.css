@@ -24,6 +24,8 @@
   --esqueleto-brilho: #f7f8fa;
   --palco: #f1f2f6;
   --erro: #c0392b;
+  --logo-fundo: #303044;
+  --logo-texto: #ffffff;
   --coluna: 480px;
   color-scheme: light;
 }
@@ -46,6 +48,8 @@
   --esqueleto-brilho: #3e4059;
   --palco: #1e1f2e;
   --erro: #ff8f84;
+  --logo-fundo: #f5f3fa;
+  --logo-texto: #252638;
   color-scheme: dark;
 }
 
@@ -73,8 +77,8 @@ ul, ol { padding-left: 1.2em; margin: 0; }
 .tela > * + * { margin-top: 14px !important; }
 @keyframes subir { from { opacity: 0; transform: translateY(8px); } }
 .topo { display: flex; align-items: center; justify-content: space-between; }
-.marca { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; font-weight: 700; letter-spacing: -.02em; text-decoration: none; color: var(--tinta); }
-.marca i { font-style: normal; color: #75d6b0; }
+.marca { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 700; letter-spacing: -.02em; text-decoration: none; background: var(--logo-fundo); color: var(--logo-texto); padding: 7px 14px 7px 15px; border-radius: 999px; }
+.marca i { font-style: normal; color: #d9e85b; }
 .topo-direita { display: flex; align-items: center; gap: 8px; }
 .cab { display: flex; align-items: center; justify-content: space-between; }
 .cab h1 { font-size: 1.1rem; text-align: center; }
@@ -217,10 +221,13 @@ details.cartao-rank { padding: 0; overflow: hidden; }
 .modal { width: 100%; max-width: 340px; border-radius: 32px; padding: 20px; background: var(--fundo); color: var(--tinta); }
 
 /* Entrada */
-.entrada .logo { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 2rem; font-weight: 700; letter-spacing: -.03em; }
-.entrada .logo i { font-style: normal; color: #75d6b0; }
+.entrada .logo { display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.8rem; font-weight: 700; letter-spacing: -.03em; background: var(--logo-fundo); color: var(--logo-texto); padding: 10px 24px 12px; border-radius: 999px; }
+.entrada .logo i { font-style: normal; color: #d9e85b; }
 .entrada .frase { color: var(--suave); font-family: 'Fraunces Variable', Georgia, serif; font-style: italic; font-size: 1.05rem; }
 .rodape { color: var(--suave); font-size: .75rem; padding-top: 8px; }
 .linhas > * + * { border-top: 1px solid var(--linha); }
 .linhas button { width: 100%; border-radius: 0; background: none; display: flex; align-items: center; justify-content: space-between; padding: 16px; font-size: .85rem; font-weight: 700; text-align: left; }
 .painel-sino li { padding: 9px 0; border-top: 1px solid var(--linha); list-style: none; }
+
+.flut-misturando { transition: all .14s linear !important; }
+.botao-grande { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-decoration: none; color: #303044; }

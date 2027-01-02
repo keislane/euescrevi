@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { somarDias, diasEntre, sucessor } from '../clube.js';
-import { carregarClube, clubesDaPessoa, membrosDoClube, rankingDoClube, type Clube } from '../clubes-db.js';
+import { carregarClube, clubesDaPessoa, livrosDoClube, membrosDoClube, rankingDoClube, type Clube } from '../clubes-db.js';
 import { cfg } from '../config.js';
 import { sha256, tokenAleatorio } from '../crypto.js';
 import { getPool } from '../db.js';
@@ -47,6 +47,7 @@ const criarSchema = z
     fim: z.string().optional(), // frequência
     dias: z.number().int().min(1).max(730).optional(), // livros
     livro: z.number().int().positive().optional(),
+    livros: z.array(z.number().int().positive()).min(1).max(4).optional(), // até 4 livros (ex.: os Evangelhos)
     lista: z.enum(['protestante', 'catolica']).optional(),
     cor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   })
@@ -63,6 +64,7 @@ grupos.post('/', async (c) => {
   let fim = hoje;
   let lista: string | null = null;
   let livro: number | null = null;
+  let livrosEscolhidos: number[] = [];
 
   if (d.tipo === 'frequencia') {
     if (!d.inicio || !d.fim || !dataValida(d.inicio) || !dataValida(d.fim)) return c.json({ erro: 'Informe as datas de início e fim.' }, 400);
@@ -72,11 +74,13 @@ grupos.post('/', async (c) => {
     inicio = d.inicio;
     fim = d.fim;
   } else {
-    if (!d.livro || !d.dias) return c.json({ erro: 'Escolha o livro e a duração em dias.' }, 400);
+    const escolhidos = [...new Set(d.livros ?? (d.livro ? [d.livro] : []))];
+    if (escolhidos.length === 0 || !d.dias) return c.json({ erro: 'Escolha o livro e a duração em dias.' }, 400);
     lista = d.lista ?? u.lista;
-    const [ok] = await getPool().query<RowDataPacket[]>('SELECT 1 FROM bible_book_lists WHERE book_id = ? AND lista = ?', [d.livro, lista]);
-    if (ok.length === 0) return c.json({ erro: 'Livro inválido para essa lista.' }, 400);
-    livro = d.livro;
+    const [ok] = await getPool().query<RowDataPacket[]>('SELECT book_id FROM bible_book_lists WHERE lista = ? AND book_id IN (?)', [lista, escolhidos]);
+    if (ok.length !== escolhidos.length) return c.json({ erro: 'Livro inválido para essa lista.' }, 400);
+    livro = escolhidos[0]!;
+    livrosEscolhidos = escolhidos;
     fim = somarDias(hoje, d.dias - 1);
   }
 
@@ -87,6 +91,7 @@ grupos.post('/', async (c) => {
       'INSERT INTO clubs (nome, descricao, tipo, privacidade, lista, book_id, inicio, fim, created_by, cor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [d.nome, d.descricao, d.tipo, d.privacidade, lista, livro, inicio, fim, u.id, d.cor ?? null],
     );
+    for (const [i, b] of livrosEscolhidos.entries()) await conn.query('INSERT INTO club_books (club_id, book_id, ordem) VALUES (?, ?, ?)', [ins.insertId, b, i]);
     await conn.query("INSERT INTO club_members (club_id, user_id, papel, joined_on) VALUES (?, ?, 'admin', ?)", [ins.insertId, u.id, hoje]);
     await conn.commit();
     return c.json({ id: ins.insertId }, 201);
@@ -250,15 +255,10 @@ grupos.get('/:id{[0-9]+}', async (c) => {
   const [pedido] = papel
     ? [[] as RowDataPacket[]]
     : await getPool().query<RowDataPacket[]>("SELECT 1 FROM club_requests WHERE club_id = ? AND user_id = ? AND status = 'pendente'", [clube.id, u.id]);
-  const [livro] = clube.livro
-    ? await getPool().query<RowDataPacket[]>(
-        'SELECT b.nome, l.capitulos FROM bible_books b JOIN bible_book_lists l ON l.book_id = b.id AND l.lista = ? WHERE b.id = ?',
-        [clube.lista, clube.livro],
-      )
-    : [[] as RowDataPacket[]];
+  const livros = clube.tipo === 'livros' ? await livrosDoClube(clube) : [];
   const hoje = hojeBrasilia();
   return c.json({
-    clube: { ...clube, livroNome: livro[0]?.nome ?? null, capitulos: livro[0] ? Number(livro[0].capitulos) : null, comecou: clube.inicio <= hoje },
+    clube: { ...clube, livros, livroNome: livros.length ? livros.map((l) => l.nome).join(', ') : null, capitulos: livros.length ? livros.reduce((s, l) => s + l.capitulos, 0) : null, comecou: clube.inicio <= hoje },
     meuPapel: papel,
     pedidoPendente: pedido.length > 0,
     pendencias,
