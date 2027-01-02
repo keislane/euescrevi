@@ -1,13 +1,12 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { artigos, categoriaDe, dataBr, type Artigo } from '../../lib/blog';
+import { artigos, type Artigo } from '../../lib/blog';
 import { API_URL, APP_URL, CORES_CARTAO, linkBiblia } from '../../lib/site';
 
 export function getStaticPaths() {
   return artigos.map((artigo) => ({ params: { slug: artigo.slug }, props: { artigo } }));
 }
 const { artigo } = Astro.props as { artigo: Artigo };
-const cat = categoriaDe(artigo.categoria);
 const refs = artigo.referencias ?? [];
 const indice = artigos.findIndex((a) => a.slug === artigo.slug);
 const outros = artigos.filter((a) => a.slug !== artigo.slug);
@@ -18,27 +17,37 @@ const proximos = [...artigos.slice(indice + 1), ...artigos.slice(0, indice)].sli
   <article class="artigo" style={artigo.cor ? `--acento:${artigo.cor}` : undefined}>
     <div class="artigo-topo">
       <a class="redondo" href="/artigos/" aria-label="Voltar para os artigos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg></a>
-      {cat && <a class="pilula" style="background:var(--lavanda)" href={`/categorias/${cat.slug}/`}>{cat.nome}</a>}
     </div>
     <h1>{artigo.titulo}</h1>
-    <p class="autoria">{artigo.autor ? `Por ${artigo.autor} · ` : ''}{dataBr(artigo.publicadoEm)} · {artigo.minutos} min de leitura</p>
+    {artigo.autor && <p class="autoria">Por {artigo.autor}</p>}
     <div class="texto" set:html={artigo.html} />
 
     <div class="acoes" id="acoes" data-api={API_URL} data-slug={artigo.slug} data-titulo={artigo.titulo}>
-      <button type="button" id="b-curtir" aria-pressed="false">
+      <button type="button" id="b-curtir" aria-pressed="false" aria-label="Curtir" title="Curtir">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" /></svg>
-        <span id="n-curtir">Curtir</span>
+        <span class="dica" id="n-curtir">Curtir</span>
       </button>
-      <button type="button" id="b-compartilhar">
+      <button type="button" id="b-compartilhar" aria-label="Compartilhar" title="Compartilhar">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
-        Compartilhar
+        <span class="dica">Compartilhar</span>
       </button>
-      <button type="button" id="b-copiar">
+      <button type="button" id="b-copiar" aria-label="Copiar link" title="Copiar link">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="3" /><path d="M5 15V6a3 3 0 0 1 3-3h9" /></svg>
-        <span id="t-copiar">Copiar link</span>
+        <span class="dica" id="t-copiar">Copiar link</span>
       </button>
     </div>
   </article>
+
+  {proximos.length > 0 && (
+    <section class="leia-mais">
+      <h3>Ler mais</h3>
+      {proximos.map((a, i) => (
+        <a href={`/artigos/${a.slug}/`} style={`background:${CORES_CARTAO[(i + 1) % CORES_CARTAO.length]}`}>
+          {a.titulo}<span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></span>
+        </a>
+      ))}
+    </section>
+  )}
 
   <section id="comentarios" class="comentarios" data-api={API_URL} data-app={APP_URL} data-slug={artigo.slug}>
     <h2 id="c-titulo">Comentários</h2>
@@ -54,17 +63,6 @@ const proximos = [...artigos.slice(indice + 1), ...artigos.slice(0, indice)].sli
       <p id="c-erro" class="erro"></p>
     </form>
   </section>
-
-  {proximos.length > 0 && (
-    <section class="leia-mais">
-      <h3>Ler mais</h3>
-      {proximos.map((a, i) => (
-        <a href={`/artigos/${a.slug}/`} style={`background:${CORES_CARTAO[(i + 1) % CORES_CARTAO.length]}`}>
-          {a.titulo}<span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></span>
-        </a>
-      ))}
-    </section>
-  )}
 
   {refs.length > 0 && (
     <p class="referencias"><strong>Para ler na Bíblia:</strong>{refs.map((r) => <a href={linkBiblia(r)} target="_blank" rel="noopener noreferrer">{r}</a>)}</p>
@@ -136,6 +134,12 @@ const proximos = [...artigos.slice(indice + 1), ...artigos.slice(0, indice)].sli
         else prompt('Copie o link:', link);
       }
       document.getElementById('b-copiar').addEventListener('click', copiar);
+      bar.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('button');
+        if (!b) return;
+        b.classList.add('mostra');
+        setTimeout(function () { b.classList.remove('mostra'); }, 1600);
+      });
       carregar();
     })();
   </script>

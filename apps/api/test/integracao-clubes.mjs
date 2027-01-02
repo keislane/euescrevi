@@ -163,4 +163,21 @@ ok(await pedir('/leituras', { metodo: 'POST', cookie: ana.cookie, corpo: { livro
 dm = await pedir('/clubes/' + multi.dados.id, { cookie: ana.cookie });
 assert.equal(dm.dados.ranking[0].valor >= 1, true);
 assert.equal(dm.dados.ranking[0].concluiuEm === null || typeof dm.dados.ranking[0].concluiuEm === 'string', true);
+// Mural do clube oficial e dos rankings globais
+{
+  ok(await pedir('/clubes/biblia-em-1-ano/participar', { metodo: 'POST', cookie: ana.cookie, corpo: {} }));
+  assert.equal((await pedir('/clubes/ano/mural', { cookie: bia.cookie })).status, 403, 'quem não participa não vê');
+  const p = await pedir('/clubes/ano/mural', { metodo: 'POST', cookie: ana.cookie, corpo: { texto: 'Bom dia, clube!' } });
+  assert.equal(p.status, 201, JSON.stringify(p.dados));
+  const m = await pedir('/clubes/ano/mural', { cookie: ana.cookie });
+  assert.equal(m.dados.posts[0].texto, 'Bom dia, clube!');
+  ok(await pedir(`/clubes/ano/mural/${p.dados.id}/reacao`, { metodo: 'PUT', cookie: ana.cookie, corpo: { emoji: '🎉' } }));
+  ok(await pedir('/rankings/participacao', { metodo: 'PUT', cookie: ana.cookie, corpo: { frequencia: true, livros: true } }));
+  const g = await pedir('/clubes/g-frequencia/mural', { metodo: 'POST', cookie: ana.cookie, corpo: { texto: 'Olá, ranking!' } });
+  assert.equal(g.status, 201, JSON.stringify(g.dados));
+  assert.equal((await pedir('/clubes/g-frequencia/mural', { cookie: ana.cookie })).dados.posts.length, 1);
+  assert.equal((await pedir('/clubes/g-livros/mural', { cookie: ana.cookie })).dados.posts.length, 0, 'cada mural é separado');
+  assert.equal((await pedir(`/clubes/g-livros/mural/${g.dados.id}/reacao`, { metodo: 'PUT', cookie: ana.cookie, corpo: { emoji: '🎉' } })).status, 404);
+  assert.equal((await pedir(`/clubes/g-frequencia/mural/${g.dados.id}`, { metodo: 'DELETE', cookie: ana.cookie })).status, 200);
+}
 console.log('Clubes OK');

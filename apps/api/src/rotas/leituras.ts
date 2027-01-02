@@ -139,6 +139,58 @@ leituras.delete('/:id{[0-9]+}', async (c) => {
   }
 });
 
+/** "4, 5, 6, 9" vira "4-6, 9". */
+export function faixas(caps: number[]): string {
+  const o = [...new Set(caps)].sort((a, b) => a - b);
+  const partes: string[] = [];
+  for (let i = 0; i < o.length; ) {
+    let j = i;
+    while (j + 1 < o.length && o[j + 1] === o[j]! + 1) j++;
+    partes.push(j > i ? `${o[i]}-${o[j]}` : `${o[i]}`);
+    i = j + 1;
+  }
+  return partes.join(', ');
+}
+
+/** Agrupa as linhas (já em ordem de data decrescente) em dias, cada um com "Livro, 4-20". */
+export function agruparPorDia(linhas: { data: string; livro: number; nome: string; capitulo: number }[]): { data: string; itens: string[] }[] {
+  const dias = new Map<string, Map<number, { nome: string; caps: number[] }>>();
+  for (const l of linhas) {
+    const d = dias.get(l.data) ?? new Map<number, { nome: string; caps: number[] }>();
+    const b = d.get(l.livro) ?? { nome: l.nome, caps: [] };
+    b.caps.push(l.capitulo);
+    d.set(l.livro, b);
+    dias.set(l.data, d);
+  }
+  return [...dias.entries()].map(([data, livros]) => ({ data, itens: [...livros.values()].map((b) => `${b.nome}, ${faixas(b.caps)}`) }));
+}
+
+/** GET /leituras/historico: tudo o que a pessoa leu, por dia (mais recente primeiro). */
+leituras.get('/historico', async (c) => {
+  const u = c.get('usuario');
+  const [linhas] = await getPool().query<RowDataPacket[]>(
+    `SELECT r.book_id, b.nome, r.chapter, DATE_FORMAT(r.read_on, '%Y-%m-%d') AS data
+       FROM readings r JOIN bible_books b ON b.id = r.book_id
+      WHERE r.user_id = ? ORDER BY r.read_on DESC, r.book_id, r.chapter LIMIT 5000`, [u.id]);
+  const [manuais] = await getPool().query<RowDataPacket[]>(
+    `SELECT DATE_FORMAT(d.read_on, '%Y-%m-%d') AS data FROM reading_days d
+      WHERE d.user_id = ? AND NOT EXISTS (SELECT 1 FROM readings r WHERE r.user_id = d.user_id AND r.read_on = d.read_on) ORDER BY d.read_on DESC LIMIT 2000`, [u.id]);
+  const dias = agruparPorDia(linhas.map((l) => ({ data: l.data as string, livro: Number(l.book_id), nome: l.nome as string, capitulo: Number(l.chapter) })));
+  for (const m of manuais) dias.push({ data: m.data as string, itens: [] });
+  dias.sort((a, b) => b.data.localeCompare(a.data));
+  return c.json({ dias });
+});
+
+/** GET /leituras/dia/AAAA-MM-DD: o que foi registrado nesse dia (para avisar antes de apagar). */
+leituras.get('/dia/:data', async (c) => {
+  const u = c.get('usuario');
+  const data = c.req.param('data');
+  if (!dataValida(data)) return c.json({ erro: 'Data inválida.' }, 400);
+  const [linhas] = await getPool().query<RowDataPacket[]>(
+    `SELECT r.book_id, b.nome, r.chapter FROM readings r JOIN bible_books b ON b.id = r.book_id WHERE r.user_id = ? AND r.read_on = ? ORDER BY r.book_id, r.chapter`, [u.id, data]);
+  return c.json({ itens: agruparPorDia(linhas.map((l) => ({ data, livro: Number(l.book_id), nome: l.nome as string, capitulo: Number(l.chapter) })))[0]?.itens ?? [] });
+});
+
 /** DELETE /leituras/dia/AAAA-MM-DD: desmarca o "Eu li" manual; apaga o dia se não restarem capítulos. */
 leituras.delete('/dia/:data', async (c) => {
   const u = c.get('usuario');
@@ -148,6 +200,8 @@ leituras.delete('/dia/:data', async (c) => {
   try {
     await conn.beginTransaction();
     await conn.query('UPDATE reading_days SET manual = 0 WHERE user_id = ? AND read_on = ?', [u.id, data]);
+    // ?tudo=1: a pessoa confirmou que quer apagar também os capítulos registrados nesse dia.
+    if (c.req.query('tudo') === '1') await conn.query('DELETE FROM readings WHERE user_id = ? AND read_on = ?', [u.id, data]);
     await limparDia(conn, u.id, data);
     await conn.commit();
     await recalcularAbertos(u.id, u.lista);

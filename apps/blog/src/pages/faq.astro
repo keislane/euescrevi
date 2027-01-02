@@ -1,11 +1,9 @@
 ---
 import Base from '../layouts/Base.astro';
-import Voltar from '../components/Voltar.astro';
 const api = import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com';
 ---
 <Base aba="ajuda" titulo="Ajuda, regras e contato" descricao="Como usar o Eu escrevi, como funcionam os rankings, regras da comunidade e como falar com a gente.">
   <div class="faq">
-    <Voltar />
     <h1>Ajuda</h1>
     <p class="aviso">
       O Eu escrevi <strong>não é uma competição</strong>. Ele existe para que amigos e comunidades acompanhem, de forma saudável e leve,
@@ -198,8 +196,7 @@ const api = import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com';
       <button type="submit">Enviar</button>
       <p id="c-status" role="status"></p>
     </form>
-    <div style="margin-top:28px"><Voltar /></div>
-    <Voltar flutuante />
+    <div style="margin-top:28px"></div>
   </div>
   <script>
     const f = document.getElementById('form-contato') as HTMLFormElement | null;

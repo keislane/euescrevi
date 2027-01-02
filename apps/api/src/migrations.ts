@@ -5,7 +5,10 @@ export interface Migracao {
   statements: string[];
 }
 
+import { ARTIGOS_EXEMPLO } from './artigos-exemplo.js';
 import { MISSOES_NOVAS } from './missoes-novas.js';
+
+const sql = (t: string): string => `'${t.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
 
 const TABELA = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
@@ -670,5 +673,25 @@ export const MIGRACOES: Migracao[] = [
     statements: MISSOES_NOVAS.map(
       ([categoria, texto]) => `INSERT INTO missions (categoria, texto) SELECT '${categoria}', '${texto.replace(/'/g, "''")}' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM missions WHERE texto = '${texto.replace(/'/g, "''")}')`,
     ),
+  },
+  {
+    id: '022_artigos_de_exemplo',
+    // Três textos de exemplo publicados; a administração edita ou apaga depois.
+    statements: ARTIGOS_EXEMPLO.map(
+      (a, i) => `INSERT INTO blog_articles (slug, titulo, resumo, corpo_md, status, published_at, autor, cor, referencias)
+        SELECT ${sql(a.slug)}, ${sql(a.titulo)}, ${sql(a.resumo)}, ${sql(a.corpo)}, 'publicado', DATE_SUB(NOW(3), INTERVAL ${i} MINUTE), ${sql(a.autor)}, ${sql(a.cor)}, ${sql(a.referencias)}
+        FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM blog_articles WHERE slug = ${sql(a.slug)})`,
+    ),
+  },
+  {
+    id: '023_aviso_de_novo_artigo',
+    statements: ["ALTER TABLE notification_prefs ADD COLUMN blog_novo TINYINT(1) NOT NULL DEFAULT 0"],
+  },
+  {
+    id: '024_mural_oficial_e_rankings',
+    statements: [
+      // O mural também serve ao clube oficial e aos rankings globais (escopo em vez de clube).
+      'ALTER TABLE club_posts MODIFY club_id BIGINT UNSIGNED NULL, ADD COLUMN escopo VARCHAR(20) NULL, ADD KEY ix_cp_escopo (escopo, id)',
+    ],
   },
 ];

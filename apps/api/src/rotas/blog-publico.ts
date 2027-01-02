@@ -4,6 +4,8 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { getPool } from '../db.js';
 import { permitir } from '../limite.js';
 import { avisarAdmins } from '../notificacoes.js';
+import { listaDeReferencias, renderizarMarkdown } from '../blog-puro.js';
+import { cfg } from '../config.js';
 import { exigeLogin, type Usuario } from '../sessao.js';
 
 export const blogPublico = new Hono<{ Variables: { usuario: Usuario } }>();
@@ -15,6 +17,47 @@ blogPublico.get('/img/:id{[a-f0-9]{20}}', async (c) => {
   return new Response(new Uint8Array(r[0].dados as Buffer), {
     headers: { 'Content-Type': r[0].mime as string, 'Cache-Control': 'public, max-age=31536000, immutable', 'Cross-Origin-Resource-Policy': 'cross-origin' },
   });
+});
+
+/** Lista dos artigos publicados, para o blog dentro do app. */
+blogPublico.get('/lista/artigos', async (c) => {
+  const [r] = await getPool().query<RowDataPacket[]>(
+    "SELECT slug, titulo, resumo, cor, autor FROM blog_articles WHERE status = 'publicado' AND published_at IS NOT NULL ORDER BY published_at DESC, id DESC LIMIT 200");
+  c.header('Cache-Control', 'public, max-age=30');
+  return c.json({ artigos: r.map((a) => ({ slug: a.slug as string, titulo: a.titulo as string, resumo: a.resumo as string, cor: (a.cor as string | null) ?? null, autor: (a.autor as string) ?? '' })) });
+});
+
+/** Busca por palavras no título e no texto dos artigos publicados. */
+blogPublico.get('/lista/busca', async (c) => {
+  const q = (c.req.query('q') ?? '').trim().slice(0, 60);
+  if (q.length < 2) return c.json({ artigos: [] });
+  if (!permitir(`blog-busca:${c.req.header('x-forwarded-for') ?? 'local'}`, 60, 60_000)) return c.json({ erro: 'Calma, um instante.' }, 429);
+  const like = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  const [r] = await getPool().query<RowDataPacket[]>(
+    "SELECT slug, titulo, resumo, cor FROM blog_articles WHERE status = 'publicado' AND published_at IS NOT NULL AND (titulo LIKE ? OR resumo LIKE ? OR corpo_md LIKE ?) ORDER BY published_at DESC LIMIT 20", [like, like, like]);
+  return c.json({ artigos: r.map((a) => ({ slug: a.slug as string, titulo: a.titulo as string, resumo: a.resumo as string, cor: (a.cor as string | null) ?? null })) });
+});
+
+blogPublico.get('/lista/artigos/:slug', async (c) => {
+  const [r] = await getPool().query<RowDataPacket[]>(
+    "SELECT slug, titulo, resumo, corpo_md, cor, autor, referencias FROM blog_articles WHERE slug = ? AND status = 'publicado' AND published_at IS NOT NULL", [c.req.param('slug')]);
+  const a = r[0];
+  if (!a) return c.json({ erro: 'Artigo não encontrado.' }, 404);
+  c.header('Cache-Control', 'public, max-age=30');
+  return c.json({ slug: a.slug as string, titulo: a.titulo as string, resumo: a.resumo as string, html: renderizarMarkdown(a.corpo_md as string, cfg.apiUrl), cor: (a.cor as string | null) ?? null, autor: (a.autor as string) ?? '', referencias: listaDeReferencias((a.referencias as string) ?? '') });
+});
+
+/** Sino do blog: quem está logado escolhe receber aviso quando sair texto novo. */
+blogPublico.get('/aviso', exigeLogin, async (c) => {
+  const [r] = await getPool().query<RowDataPacket[]>('SELECT blog_novo FROM notification_prefs WHERE user_id = ?', [c.get('usuario').id]);
+  return c.json({ ativo: Boolean(r[0]?.blog_novo) });
+});
+
+blogPublico.put('/aviso', exigeLogin, async (c) => {
+  const corpo = z.object({ ativo: z.boolean() }).safeParse(await c.req.json().catch(() => null));
+  if (!corpo.success) return c.json({ erro: 'Pedido inválido.' }, 400);
+  await getPool().query('INSERT INTO notification_prefs (user_id, blog_novo) VALUES (?, ?) ON DUPLICATE KEY UPDATE blog_novo = VALUES(blog_novo)', [c.get('usuario').id, corpo.data.ativo ? 1 : 0]);
+  return c.json({ ativo: corpo.data.ativo });
 });
 
 async function artigoPublicado(slug: string) {

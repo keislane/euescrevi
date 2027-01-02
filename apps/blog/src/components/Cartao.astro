@@ -1,12 +1,13 @@
 ---
-import { categoriaDe, dataBr, type Artigo } from '../lib/blog';
+import type { Artigo } from '../lib/blog';
 import { CORES_CARTAO } from '../lib/site';
 const { artigo, i = 0 } = Astro.props as { artigo: Artigo; i?: number };
-const cat = categoriaDe(artigo.categoria);
 ---
-<a class="cartao-artigo" href={`/artigos/${artigo.slug}/`} style={`background:${CORES_CARTAO[i % CORES_CARTAO.length]}`}>
-  {cat && <span class="pilula">{cat.nome}</span>}
-  <h2>{artigo.titulo}</h2>
-  <p>{artigo.resumo}</p>
-  <span class="meta">{dataBr(artigo.publicadoEm)} · {artigo.minutos} min de leitura</span>
-</a>
+<div class="linha-cartao">
+  <a class="cartao-artigo" href={`/artigos/${artigo.slug}/`} style={`background:${CORES_CARTAO[i % CORES_CARTAO.length]}`}>
+    <h2>{artigo.titulo}</h2>
+  </a>
+  <a class="seta" href={`/artigos/${artigo.slug}/`} aria-label={`Ler ${artigo.titulo}`}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
+  </a>
+</div>

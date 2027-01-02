@@ -30,3 +30,15 @@ export async function avisarAdmins(tipo: string, titulo: string, corpo = '', lin
     log.erro('Falha ao avisar administração', e);
   }
 }
+
+/** Avisa quem ligou o sino do blog que saiu um texto novo. */
+export async function avisarNovoArtigo(slug: string, titulo: string): Promise<void> {
+  try {
+    const [r] = await getPool().query<import('mysql2').RowDataPacket[]>(
+      "SELECT u.id FROM users u JOIN notification_prefs p ON p.user_id = u.id WHERE u.status = 'ativo' AND p.blog_novo = 1",
+    );
+    for (const a of r) await notificar(Number(a.id), 'blog_novo', 'Texto novo no blog', titulo, `/blog/${slug}`);
+  } catch (e) {
+    log.erro('Falha ao avisar sobre artigo novo', e);
+  }
+}

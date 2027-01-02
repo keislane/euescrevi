@@ -69,3 +69,41 @@ ok(await pedir(`/admin/blog/comentarios/${mine.id}/oculto`, { metodo: 'PUT', coo
 ok(await pedir(`/blog/comentarios/${mine.id}`, { metodo: 'DELETE', cookie: ana.cookie }), 404); // só o dono apaga o próprio
 ok(await pedir(`/blog/comentarios/${mine.id}`, { metodo: 'DELETE', cookie: bia.cookie }));
 console.log('Blog2 OK');
+
+// ---- blog dentro do app: lista e leitura públicas ----
+{
+  const l = await pedir('/blog/lista/artigos');
+  ok(l);
+  assert.ok(l.dados.artigos.length >= 3, 'os exemplos entram publicados');
+  const ex = l.dados.artigos.find((a) => a.slug === 'exemplo-quando-deus-nos-ensina-a-esperar');
+  assert.ok(ex && ex.cor === '#75d9d2');
+  const d = await pedir('/blog/lista/artigos/exemplo-quando-deus-nos-ensina-a-esperar');
+  ok(d);
+  assert.ok(d.dados.html.includes('class="destaque"'));
+  assert.deepEqual(d.dados.referencias, ['Salmos 27', 'Isaías 40']);
+  ok(await pedir('/blog/lista/artigos/nao-existe'), 404);
+  console.log('Blog no app OK');
+}
+
+// ---- sino do blog ----
+{
+  ok(await pedir('/blog/aviso'), 401);
+  assert.equal((await pedir('/blog/aviso', { cookie: bia.cookie })).dados.ativo, false);
+  ok(await pedir('/blog/aviso', { metodo: 'PUT', cookie: bia.cookie, corpo: { ativo: true } }));
+  assert.equal((await pedir('/blog/aviso', { cookie: bia.cookie })).dados.ativo, true);
+  const novo = await pedir('/admin/blog/artigos', { metodo: 'POST', cookie: ana.cookie, corpo: { titulo: 'Texto do sino', corpo: 'Olá.' } });
+  ok(novo, 201);
+  ok(await pedir(`/admin/blog/artigos/${novo.dados.id}/publicar`, { metodo: 'POST', cookie: ana.cookie, corpo: {} }));
+  await new Promise((r) => setTimeout(r, 400));
+  const n = await pedir('/notificacoes', { cookie: bia.cookie });
+  assert.ok(n.dados.notificacoes.some((x) => x.tipo === 'blog_novo' && x.link.startsWith('/blog/')), JSON.stringify(n.dados).slice(0, 300));
+  console.log('Sino do blog OK');
+}
+
+{
+  const b = await pedir('/blog/lista/busca?q=' + encodeURIComponent('espera'));
+  ok(b);
+  assert.ok(b.dados.artigos.some((a) => a.slug === 'exemplo-quando-deus-nos-ensina-a-esperar'));
+  assert.deepEqual((await pedir('/blog/lista/busca?q=a')).dados.artigos, []);
+  console.log('Busca do blog OK');
+}

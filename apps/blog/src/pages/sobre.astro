@@ -1,20 +1,26 @@
 ---
 import Base from '../layouts/Base.astro';
-import Voltar from '../components/Voltar.astro';
 import { APP_URL, EMAIL_CONTATO, INSTAGRAM_URL, INSTAGRAM_USUARIO } from '../lib/site';
 ---
 <Base aba="sobre" titulo="Sobre" descricao="O que é o Eu escrevi, por que ele existe e como participar.">
   <div class="sobre" style="display:grid;gap:14px">
-    <div><Voltar /></div>
     <h1>Sobre o Eu escrevi</h1>
 
-    <div class="bloco" style="background:var(--lavanda)">
+    <div class="bloco" style="background:var(--rosa)">
+      <h2>Quem sou eu?</h2>
+      <p>Oi, seja bem-vindo! Sou a Keise.</p>
+      <p>Sou de números por formação e trabalho na área de finanças, mas a minha paixão por ler e por palavras sempre deu à escrita um lugar especial no meu coração.</p>
+      <p>Agora decidi cursar Teologia, animada para aprofundar o meu conhecimento na Bíblia e poder escrever mais e melhor. Sou apaixonada por tudo o que envolve a vida de Jesus.</p>
+      <p>O Eu escrevi nasceu do coração, com o desejo simples de compartilhar aprendizados e alcançar vidas pelo caminho. Espero que você se divirta e possa caminhar junto comigo.</p>
+    </div>
+
+    <div class="bloco" style="background:var(--menta)">
       <h2>Como tudo começou</h2>
       <p>O Eu escrevi nasceu como um blog. Um cantinho para reunir reflexões, sem pressa e sem barulho.</p>
       <p>Escrevo em primeira pessoa, porque são reflexões pessoais da minha caminhada com Cristo: o que aprendo, o que me faz tropeçar, o que me faz voltar para Ele. Se alguma palavra daqui abraçar o seu dia, já valeu a pena.</p>
     </div>
 
-    <div class="bloco" style="background:var(--menta)">
+    <div class="bloco" style="background:var(--lavanda)">
       <h2>Para honra e glória de Cristo</h2>
       <p>Tudo aqui existe para honrar e glorificar a Cristo. Foi o amor de Jesus, que me alcançou do jeito que eu estava, que me motivou a criar este espaço e a cuidar dele com carinho.</p>
       <p>Por isso o Eu escrevi é gratuito, sem anúncios e sem cobrança de ninguém. Você é muito bem-vinda, muito bem-vindo, e pode compartilhar com quem ama para crescermos juntos como comunidade.</p>
@@ -27,16 +33,16 @@ import { APP_URL, EMAIL_CONTATO, INSTAGRAM_URL, INSTAGRAM_USUARIO } from '../lib
       <p>O objetivo nunca foi competir, e sim caminhar juntos, cada um no seu ritmo.</p>
     </div>
 
-    <div class="bloco" style="background:var(--rosa)">
+    <div class="bloco" style="background:var(--lavanda)">
       <h2>Um recado importante</h2>
       <p>Pretendo manter este espaço vivo por muito tempo, mas não vou usar as redes sociais para divulgar conteúdo. Então você provavelmente não vai encontrar posts por lá: as reflexões ficam aqui, no blog.</p>
       <p>Aproveite a leitura e as funcionalidades do app. E, se quiser, é só entrar.</p>
-      <a class="botao-lima" style="margin-top:14px" href={APP_URL}>Abrir o app</a>
+      <a class="botao-lima so-site" style="margin-top:14px" href={APP_URL}>Abrir o app</a>
     </div>
 
     <div class="bloco" style="background:var(--leve);color:var(--tinta)">
       <h2>Fale comigo</h2>
-      <p>Tem uma sugestão, uma dúvida ou quer me contar algo que não está funcionando? Escreva por e-mail ou pelo Instagram, que existe apenas para contato.</p>
+      <p style="text-align:center">Por favor, entre em contato. Ficaremos felizes em ajudar.</p>
       <div class="contatos" style="margin-top:14px">
         <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label={`Instagram @${INSTAGRAM_USUARIO}`} title={`@${INSTAGRAM_USUARIO}`}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none" /></svg>
@@ -45,10 +51,7 @@ import { APP_URL, EMAIL_CONTATO, INSTAGRAM_URL, INSTAGRAM_USUARIO } from '../lib
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m4 8 8 6 8-6" /></svg>
         </a>
       </div>
-      <p style="text-align:center;margin-top:10px;font-size:12px;opacity:.7">@{INSTAGRAM_USUARIO} · {EMAIL_CONTATO}</p>
     </div>
 
-    <div style="margin-top:8px"><Voltar /></div>
-    <Voltar flutuante />
   </div>
 </Base>

@@ -28,7 +28,7 @@ assert.equal(a2.dados.slug, 'por-que-ler-salmos-2');
 
 // Rascunho não vai para o site
 ok(await pedir('/admin/blog/enviar-agora', { metodo: 'POST', cookie: ana.cookie }));
-assert.equal(existsSync(`${DIR}/apps__blog__src__data__blog.json`) ? arquivo().artigos.length : 0, 0);
+assert.equal(existsSync(`${DIR}/apps__blog__src__data__blog.json`) ? arquivo().artigos.length : 3, 3); // 3 artigos de exemplo da migração 022
 
 // Duas publicações seguidas: um commit só
 const antes = commits();
@@ -37,7 +37,7 @@ ok(await pedir(`/admin/blog/artigos/${a2.dados.id}/publicar`, { metodo: 'POST', 
 ok(await pedir('/admin/blog/enviar-agora', { metodo: 'POST', cookie: ana.cookie }));
 assert.equal(commits(), antes + 1, 'publicações seguidas viram um commit');
 let b = arquivo();
-assert.equal(b.artigos.length, 2);
+assert.equal(b.artigos.length, 2 + 3);
 assert.equal(b.categorias[0].slug, 'estudos-biblicos');
 const art1 = b.artigos.find((x) => x.slug === 'por-que-ler-salmos');
 assert.match(art1.html, /<h2>Introdução<\/h2>/);
@@ -59,7 +59,7 @@ ok(await pedir(`/admin/blog/artigos/${a2.dados.id}/despublicar`, { metodo: 'POST
 ok(await pedir(`/admin/blog/categorias/${cat.dados.id}`, { metodo: 'DELETE', cookie: ana.cookie }));
 ok(await pedir('/admin/blog/enviar-agora', { metodo: 'POST', cookie: ana.cookie }));
 b = arquivo();
-assert.equal(b.artigos.length, 1);
+assert.equal(b.artigos.length, 1 + 3);
 assert.equal(b.categorias.length, 0);
 assert.equal(b.artigos[0].categoria, null);
 

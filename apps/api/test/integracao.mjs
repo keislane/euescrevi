@@ -104,4 +104,17 @@ const mes = ontem.slice(0, 7);
 assert.ok((await pedir(`/leituras/dias?mes=${mes}`, { cookie: ck })).dados.manuais.includes(ontem));
 assert.equal((await pedir(`/leituras/dia/${ontem}`, { metodo: 'DELETE', cookie: ck })).status, 200);
 assert.ok(!(await pedir(`/leituras/dias?mes=${mes}`, { cookie: ck })).dados.dias.includes(ontem));
+// Dia com capítulos: o histórico mostra, a consulta lista e ?tudo=1 apaga os capítulos junto
+const dia2 = '2026-03-04';
+assert.equal((await pedir('/leituras', { metodo: 'POST', cookie: ck, corpo: { data: dia2, livro: 19, capitulos: [93, 94, 96] } })).status, 200);
+const h = await pedir('/leituras/historico', { cookie: ck });
+assert.equal(h.status, 200, JSON.stringify(h.dados));
+assert.ok(h.dados.dias.some((d) => d.data === dia2 && d.itens[0].includes('93-94, 96')), JSON.stringify(h.dados.dias.slice(0, 3)));
+const dd = await pedir(`/leituras/dia/${dia2}`, { cookie: ck });
+assert.equal(dd.dados.itens.length, 1);
+await pedir(`/leituras/dia/${dia2}`, { metodo: 'DELETE', cookie: ck });
+assert.ok((await pedir(`/leituras/dias?mes=${mes}`, { cookie: ck })).dados.dias.includes(dia2), 'sem tudo=1 os capítulos continuam');
+assert.equal((await pedir(`/leituras/dia/${dia2}?tudo=1`, { metodo: 'DELETE', cookie: ck })).status, 200);
+assert.ok(!(await pedir(`/leituras/dias?mes=${mes}`, { cookie: ck })).dados.dias.includes(dia2));
+assert.equal((await pedir(`/leituras/dia/${dia2}`, { cookie: ck })).dados.itens.length, 0);
 console.log('Integração OK');

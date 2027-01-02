@@ -7,6 +7,7 @@ import { minutosDeLeitura, renderizarMarkdown, resumoAutomatico, slugificar } fr
 import { cfg } from '../config.js';
 import { getPool } from '../db.js';
 import { exigeAdmin, exigeLogin, type Usuario } from '../sessao.js';
+import { avisarNovoArtigo } from '../notificacoes.js';
 
 export const adminBlog = new Hono<{ Variables: { usuario: Usuario } }>();
 adminBlog.use('*', exigeLogin, exigeAdmin);
@@ -139,12 +140,15 @@ adminBlog.put('/artigos/:id{[0-9]+}', async (c) => {
 
 adminBlog.post('/artigos/:id{[0-9]+}/publicar', async (c) => {
   const id = Number(c.req.param('id'));
+  const [antes] = await getPool().query<RowDataPacket[]>('SELECT slug, titulo, published_at FROM blog_articles WHERE id = ?', [id]);
   const [u] = await getPool().query<ResultSetHeader>(
     "UPDATE blog_articles SET status = 'publicado', published_at = COALESCE(published_at, ?) WHERE id = ?",
     [new Date(), id],
   );
   if (u.affectedRows === 0) return c.json({ erro: 'Artigo não encontrado.' }, 404);
   await solicitarPublicacao();
+  // Só a primeira publicação avisa quem ligou o sino (republicar depois de editar não avisa de novo).
+  if (antes[0] && !antes[0].published_at) void avisarNovoArtigo(antes[0].slug as string, antes[0].titulo as string);
   return c.json({ ok: true });
 });
 
