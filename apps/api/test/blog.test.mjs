@@ -59,3 +59,11 @@ test('formatação do blog: sublinhado, marca-texto, itálico e citação de des
 test('resumo automático ignora os marcadores', () => {
   assert.equal(resumoAutomatico('>> Olá ==mundo== ++bom++'), 'Olá mundo bom');
 });
+
+test('citação em destaque aceita cor escolhida e rejeita cor inválida', async () => {
+  const { renderizarMarkdown, listaDeReferencias } = await import('../dist/blog-puro.js');
+  assert.match(renderizarMarkdown('>>#d9e85b Confie'), /<aside class="destaque" style="--q:#d9e85b">Confie<\/aside>/);
+  assert.match(renderizarMarkdown('>> Sem cor'), /<aside class="destaque">Sem cor<\/aside>/);
+  assert.doesNotMatch(renderizarMarkdown('>>#zzzzzz Ruim'), /--q/);
+  assert.deepEqual(listaDeReferencias('João 3:16\n\n  Salmos 23  \n'), ['João 3:16', 'Salmos 23']);
+});

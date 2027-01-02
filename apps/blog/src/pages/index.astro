@@ -2,14 +2,16 @@
 import Base from '../layouts/Base.astro';
 import Cartao from '../components/Cartao.astro';
 import { artigos, categorias } from '../lib/blog';
+import { APP_URL } from '../lib/site';
 const recentes = artigos.slice(0, 10);
 ---
-<Base>
-  <h1>Eu escrevi</h1>
-  <p class="meta">Leitura bíblica, constância e comunidade.</p>
-  {categorias.length > 0 && (
-    <p>{categorias.map((c) => <a href={`/categorias/${c.slug}/`} style="margin-right:12px">{c.nome}</a>)}</p>
-  )}
-  {recentes.length === 0 ? <p>Os primeiros artigos chegam em breve.</p> : recentes.map((a) => <Cartao artigo={a} />)}
-  {artigos.length > 10 && <p><a href="/artigos/">Ver todos os artigos</a></p>}
+<Base aba="inicio">
+  <div class="pastel" style="background:var(--lavanda)">
+    <h1>Reflexões da minha caminhada com Cristo</h1>
+    <p style="margin-top:8px;font-size:14px;font-weight:500;opacity:.8">Leitura bíblica, constância e comunidade, no seu ritmo.</p>
+    <a class="botao-lima" style="margin-top:16px" href={APP_URL}>Abrir o app</a>
+  </div>
+  {categorias.length > 0 && <div class="chips">{categorias.map((c) => <a href={`/categorias/${c.slug}/`}>{c.nome}</a>)}</div>}
+  {recentes.length === 0 ? <p class="meta">Os primeiros artigos chegam em breve.</p> : recentes.map((a, i) => <Cartao artigo={a} i={i} />)}
+  {artigos.length > 10 && <a class="botao-suave" href="/artigos/">Ver todos os artigos</a>}
 </Base>

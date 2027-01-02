@@ -15,6 +15,9 @@ export interface Artigo {
   publicadoEm: string;
   atualizadoEm: string;
   minutos: number;
+  autor?: string;
+  cor?: string | null;
+  referencias?: string[];
 }
 
 export const categorias = dados.categorias as Categoria[];

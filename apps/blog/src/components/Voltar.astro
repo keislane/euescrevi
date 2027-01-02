@@ -1,0 +1,8 @@
+---
+/** Botão colorido de voltar ao início. Em "flutuante", fica fixo na tela enquanto a pessoa lê. */
+const { flutuante = false } = Astro.props as { flutuante?: boolean };
+---
+<a class:list={['voltar', flutuante && 'voltar-flutuante']} href="/" aria-label="Voltar para a página inicial">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+  <span>{flutuante ? 'Início' : 'Voltar ao início'}</span>
+</a>

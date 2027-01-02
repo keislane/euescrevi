@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import Cartao from '../../components/Cartao.astro';
 import { artigos } from '../../lib/blog';
 ---
-<Base titulo="Artigos" descricao="Todos os artigos do blog Eu escrevi.">
+<Base titulo="Artigos" descricao="Todos os artigos do blog Eu escrevi." aba="artigos">
   <h1>Artigos</h1>
-  {artigos.length === 0 ? <p>Os primeiros artigos chegam em breve.</p> : artigos.map((a) => <Cartao artigo={a} />)}
+  {artigos.length === 0 ? <p class="meta">Os primeiros artigos chegam em breve.</p> : artigos.map((a, i) => <Cartao artigo={a} i={i} />)}
 </Base>

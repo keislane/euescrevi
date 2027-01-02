@@ -1,45 +1,93 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { artigos, categoriaDe, dataBr, type Artigo } from '../../lib/blog';
+import { API_URL, APP_URL, CORES_CARTAO, linkBiblia } from '../../lib/site';
 
 export function getStaticPaths() {
   return artigos.map((artigo) => ({ params: { slug: artigo.slug }, props: { artigo } }));
 }
 const { artigo } = Astro.props as { artigo: Artigo };
 const cat = categoriaDe(artigo.categoria);
+const refs = artigo.referencias ?? [];
+const indice = artigos.findIndex((a) => a.slug === artigo.slug);
+const outros = artigos.filter((a) => a.slug !== artigo.slug);
+// Os próximos na lista (os mais novos primeiro); se for o último, volta para os mais recentes.
+const proximos = [...artigos.slice(indice + 1), ...artigos.slice(0, indice)].slice(0, 2);
 ---
-<Base titulo={artigo.titulo} descricao={artigo.resumo} tipo="article" publicadoEm={artigo.publicadoEm} atualizadoEm={artigo.atualizadoEm}>
-  <article class="artigo">
-    <div class="meta">
-      {cat && <a href={`/categorias/${cat.slug}/`}>{cat.nome}</a>}{cat && ' · '}{dataBr(artigo.publicadoEm)} · {artigo.minutos} min de leitura
+<Base titulo={artigo.titulo} descricao={artigo.resumo} tipo="article" publicadoEm={artigo.publicadoEm} atualizadoEm={artigo.atualizadoEm} aba="artigos">
+  <article class="artigo" style={artigo.cor ? `--acento:${artigo.cor}` : undefined}>
+    <div class="artigo-topo">
+      <a class="redondo" href="/artigos/" aria-label="Voltar para os artigos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg></a>
+      {cat && <a class="pilula" style="background:var(--lavanda)" href={`/categorias/${cat.slug}/`}>{cat.nome}</a>}
     </div>
     <h1>{artigo.titulo}</h1>
+    <p class="autoria">{artigo.autor ? `Por ${artigo.autor} · ` : ''}{dataBr(artigo.publicadoEm)} · {artigo.minutos} min de leitura</p>
     <div class="texto" set:html={artigo.html} />
+
+    <div class="acoes" id="acoes" data-api={API_URL} data-slug={artigo.slug} data-titulo={artigo.titulo}>
+      <button type="button" id="b-curtir" aria-pressed="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" /></svg>
+        <span id="n-curtir">Curtir</span>
+      </button>
+      <button type="button" id="b-compartilhar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
+        Compartilhar
+      </button>
+      <button type="button" id="b-copiar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="3" /><path d="M5 15V6a3 3 0 0 1 3-3h9" /></svg>
+        <span id="t-copiar">Copiar link</span>
+      </button>
+    </div>
   </article>
-  <section id="comentarios" class="comentarios" data-api={import.meta.env.PUBLIC_API_URL ?? 'https://api.euescrevi.com'} data-app={import.meta.env.PUBLIC_APP_URL ?? 'https://app.euescrevi.com'} data-slug={artigo.slug}>
-    <h2>Comentários</h2>
-    <p id="c-resumo">Carregando…</p>
+
+  <section id="comentarios" class="comentarios" data-api={API_URL} data-app={APP_URL} data-slug={artigo.slug}>
+    <h2 id="c-titulo">Comentários</h2>
+    <p id="c-resumo" class="meta">Carregando…</p>
     <div id="c-lista"></div>
+    <div id="c-visitante" class="visitante-acoes" hidden>
+      <a class="botao-lima" style="width:auto;padding:10px 18px;font-size:13px" href={APP_URL}>Entrar</a>
+      <a class="botao-suave" href={APP_URL}>Pedir um convite</a>
+    </div>
     <form id="c-form" hidden>
       <textarea id="c-texto" rows="3" maxlength="1000" placeholder="Escreva um comentário…" required></textarea>
       <button type="submit">Comentar</button>
       <p id="c-erro" class="erro"></p>
     </form>
   </section>
-  <p><a href="/artigos/">← Todos os artigos</a></p>
+
+  {proximos.length > 0 && (
+    <section class="leia-mais">
+      <h3>Ler mais</h3>
+      {proximos.map((a, i) => (
+        <a href={`/artigos/${a.slug}/`} style={`background:${CORES_CARTAO[(i + 1) % CORES_CARTAO.length]}`}>
+          {a.titulo}<span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></span>
+        </a>
+      ))}
+    </section>
+  )}
+
+  {refs.length > 0 && (
+    <p class="referencias"><strong>Para ler na Bíblia:</strong>{refs.map((r) => <a href={linkBiblia(r)} target="_blank" rel="noopener noreferrer">{r}</a>)}</p>
+  )}
+
   <script is:inline>
     (function () {
       var raiz = document.getElementById('comentarios');
-      if (!raiz) return;
+      var bar = document.getElementById('acoes');
+      if (!raiz || !bar) return;
       var api = raiz.dataset.api, app = raiz.dataset.app, slug = raiz.dataset.slug;
-      var resumo = document.getElementById('c-resumo'), lista = document.getElementById('c-lista');
+      var resumo = document.getElementById('c-resumo'), lista = document.getElementById('c-lista'), vis = document.getElementById('c-visitante');
       var form = document.getElementById('c-form'), texto = document.getElementById('c-texto'), erro = document.getElementById('c-erro');
+      var bCurtir = document.getElementById('b-curtir'), nCurtir = document.getElementById('n-curtir');
+      var logado = false;
       function plural(n) { return n === 1 ? '1 comentário' : n + ' comentários'; }
       function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+      function rotuloCurtir(n) { nCurtir.textContent = n > 0 ? 'Curtir · ' + n : 'Curtir'; }
       function visitante() {
-        form.hidden = true; lista.innerHTML = '';
+        logado = false; form.hidden = true; lista.innerHTML = ''; vis.hidden = false;
         fetch(api + '/blog/' + slug + '/contagem').then(function (r) { return r.json(); }).then(function (j) {
-          resumo.innerHTML = plural(j.total || 0) + '. <a href="' + app + '">Entre ou peça um convite</a> para ler e comentar.';
+          resumo.textContent = plural(j.total || 0) + '. Entre no Eu escrevi para ler e participar da conversa.';
+          rotuloCurtir(j.curtidas || 0);
         }).catch(function () { resumo.textContent = ''; });
       }
       function carregar() {
@@ -48,12 +96,14 @@ const cat = categoriaDe(artigo.categoria);
           return r.json();
         }).then(function (j) {
           if (!j) return;
-          form.hidden = false;
+          logado = true; form.hidden = false; vis.hidden = true;
           resumo.textContent = j.comentarios.length ? plural(j.comentarios.length) : 'Seja a primeira pessoa a comentar.';
           lista.innerHTML = j.comentarios.map(function (c) {
             return '<div class="coment"><strong>' + esc(c.nome) + '</strong> <small>' + new Date(c.em).toLocaleDateString('pt-BR') + '</small><p>' + esc(c.texto) + '</p>' +
               (c.meu ? '<button data-apagar="' + c.id + '">Apagar</button>' : '') + '</div>';
           }).join('');
+          fetch(api + '/blog/' + slug + '/contagem').then(function (r) { return r.json(); }).then(function (k) { rotuloCurtir(k.curtidas || 0); });
+          fetch(api + '/blog/' + slug + '/curtida', { credentials: 'include' }).then(function (r) { return r.json(); }).then(function (k) { bCurtir.setAttribute('aria-pressed', k.curti ? 'true' : 'false'); });
         }).catch(function () { resumo.textContent = 'Não foi possível carregar os comentários agora.'; });
       }
       lista.addEventListener('click', function (e) {
@@ -68,6 +118,24 @@ const cat = categoriaDe(artigo.categoria);
           .then(function (x) { if (x.ok) { texto.value = ''; carregar(); } else erro.textContent = x.j.erro || 'Erro.'; })
           .catch(function () { erro.textContent = 'Não foi possível enviar agora.'; });
       });
+      bCurtir.addEventListener('click', function () {
+        if (!logado) { location.href = app; return; }
+        fetch(api + '/blog/' + slug + '/curtida', { method: 'PUT', credentials: 'include' }).then(function (r) { return r.json(); }).then(function (k) {
+          bCurtir.setAttribute('aria-pressed', k.curti ? 'true' : 'false'); rotuloCurtir(k.curtidas || 0);
+        });
+      });
+      var link = location.origin + location.pathname;
+      document.getElementById('b-compartilhar').addEventListener('click', function () {
+        if (navigator.share) navigator.share({ title: bar.dataset.titulo, url: link }).catch(function () {});
+        else copiar();
+      });
+      function copiar() {
+        var t = document.getElementById('t-copiar');
+        function ok() { t.textContent = 'Link copiado!'; setTimeout(function () { t.textContent = 'Copiar link'; }, 2000); }
+        if (navigator.clipboard) navigator.clipboard.writeText(link).then(ok).catch(function () { prompt('Copie o link:', link); });
+        else prompt('Copie o link:', link);
+      }
+      document.getElementById('b-copiar').addEventListener('click', copiar);
       carregar();
     })();
   </script>

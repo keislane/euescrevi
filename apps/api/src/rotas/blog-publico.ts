@@ -27,8 +27,27 @@ blogPublico.get('/:slug/contagem', async (c) => {
   const a = await artigoPublicado(c.req.param('slug'));
   if (!a) return c.json({ total: 0 });
   const [n] = await getPool().query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM blog_comments WHERE article_id = ? AND oculto = 0', [a.id]);
+  const [l] = await getPool().query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM blog_likes WHERE article_id = ?', [a.id]);
   c.header('Cache-Control', 'public, max-age=30');
-  return c.json({ total: Number(n[0]?.n ?? 0) });
+  return c.json({ total: Number(n[0]?.n ?? 0), curtidas: Number(l[0]?.n ?? 0) });
+});
+
+/** Quem está logado curte ou descurte o artigo. */
+blogPublico.get('/:slug/curtida', exigeLogin, async (c) => {
+  const a = await artigoPublicado(c.req.param('slug'));
+  if (!a) return c.json({ curti: false });
+  const [r] = await getPool().query<RowDataPacket[]>('SELECT 1 FROM blog_likes WHERE article_id = ? AND user_id = ?', [a.id, c.get('usuario').id]);
+  return c.json({ curti: r.length > 0 });
+});
+
+blogPublico.put('/:slug/curtida', exigeLogin, async (c) => {
+  const u = c.get('usuario');
+  const a = await artigoPublicado(c.req.param('slug'));
+  if (!a) return c.json({ erro: 'Artigo não encontrado.' }, 404);
+  const [d] = await getPool().query<ResultSetHeader>('DELETE FROM blog_likes WHERE article_id = ? AND user_id = ?', [a.id, u.id]);
+  if (d.affectedRows === 0) await getPool().query('INSERT INTO blog_likes (article_id, user_id) VALUES (?, ?)', [a.id, u.id]);
+  const [l] = await getPool().query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM blog_likes WHERE article_id = ?', [a.id]);
+  return c.json({ curti: d.affectedRows === 0, curtidas: Number(l[0]?.n ?? 0) });
 });
 
 /** Quem está logado lê os comentários. */

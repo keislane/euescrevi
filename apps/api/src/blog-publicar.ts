@@ -1,5 +1,5 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
-import { montarBlogJson, renderizarMarkdown, minutosDeLeitura, type ArtigoBlog, type CategoriaBlog } from './blog-puro.js';
+import { listaDeReferencias, montarBlogJson, renderizarMarkdown, minutosDeLeitura, type ArtigoBlog, type CategoriaBlog } from './blog-puro.js';
 import { cfg } from './config.js';
 import { getPool } from './db.js';
 import { repositorioDoGithub, type Repositorio } from './github.js';
@@ -24,7 +24,7 @@ const iso = (d: unknown) => new Date(d as string).toISOString();
 export async function gerarConteudoDoBlog(): Promise<string> {
   const [cats] = await getPool().query<RowDataPacket[]>('SELECT slug, nome, descricao FROM blog_categories');
   const [arts] = await getPool().query<RowDataPacket[]>(
-    `SELECT a.slug, a.titulo, a.resumo, a.corpo_md, a.published_at, a.updated_at, c.slug AS categoria
+    `SELECT a.slug, a.titulo, a.resumo, a.corpo_md, a.published_at, a.updated_at, a.autor, a.cor, a.referencias, c.slug AS categoria
        FROM blog_articles a LEFT JOIN blog_categories c ON c.id = a.categoria_id
       WHERE a.status = 'publicado' AND a.published_at IS NOT NULL`,
   );
@@ -38,6 +38,9 @@ export async function gerarConteudoDoBlog(): Promise<string> {
     publicadoEm: iso(a.published_at),
     atualizadoEm: iso(a.updated_at),
     minutos: minutosDeLeitura(a.corpo_md),
+    autor: a.autor ?? '',
+    cor: a.cor ?? null,
+    referencias: listaDeReferencias(a.referencias ?? ''),
   }));
   return montarBlogJson(categorias, artigos);
 }

@@ -1636,6 +1636,7 @@ function ModeracaoComentarios() {
 }
 
 function PainelBlog() {
+  const { usuario } = React.useContext(NavCtx);
   const [aberto, setAberto] = React.useState(false);
   const topoRef = React.useRef(null);
   const taRef = React.useRef(null);
@@ -1683,14 +1684,14 @@ function PainelBlog() {
   if (!aberto) return <p ref={topoRef}><button onClick={() => setAberto(true)}>Abrir painel do blog (admin)</button></p>;
 
   async function abrirArtigo(id) {
-    if (!id) return setEd({ titulo: '', resumo: '', corpo: '', categoriaId: null });
+    if (!id) return setEd({ titulo: '', resumo: '', corpo: '', categoriaId: null, autor: usuario?.nome || '', cor: '#d9e85b', temRefs: false, referencias: '' });
     const r = await chamar('/admin/blog/artigos/' + id);
-    if (r.ok) setEd(r.dados.artigo);
+    if (r.ok) setEd({ ...r.dados.artigo, cor: r.dados.artigo.cor || '#d9e85b', temRefs: (r.dados.artigo.referencias || '').length > 0 });
     setPrevia('');
   }
   async function salvar() {
     setMsg('');
-    const body = { titulo: ed.titulo, resumo: ed.resumo || '', corpo: ed.corpo, categoriaId: ed.categoriaId ? Number(ed.categoriaId) : null };
+    const body = { titulo: ed.titulo, resumo: ed.resumo || '', corpo: ed.corpo, categoriaId: ed.categoriaId ? Number(ed.categoriaId) : null, autor: ed.autor || '', cor: ed.cor || null, referencias: ed.temRefs ? ed.referencias || '' : '' };
     const r = ed.id ? await chamar('/admin/blog/artigos/' + ed.id, { method: 'PUT', body }) : await chamar('/admin/blog/artigos', { method: 'POST', body });
     if (!r.ok) return setMsg(r.dados.erro || 'Não foi possível salvar.');
     setMsg('Salvo.');
@@ -1735,6 +1736,13 @@ function PainelBlog() {
               {cats.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
           </label>
+          <div style={{ margin: '10px 0' }}>
+            <small style={{ fontWeight: 700 }}>Cor de destaque do artigo (aspas, marca-texto e sublinhado)</small>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+              {CORES_ARTIGO.map((hex) => <button key={hex} type="button" aria-label={`Cor ${hex}`} onClick={() => setEd({ ...ed, cor: hex })} style={{ width: 34, height: 34, padding: 0, borderRadius: '50%', background: hex, border: '1px solid rgba(48,48,68,.15)', outline: ed.cor === hex ? '2.5px solid var(--tinta)' : 'none', outlineOffset: 2 }} />)}
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>outra cor <input type="color" value={ed.cor || '#d9e85b'} onChange={(e) => setEd({ ...ed, cor: e.target.value })} style={{ width: 36, height: 30, padding: 0, border: 0, background: 'none' }} /></label>
+            </div>
+          </div>
           <div style={{ margin: '8px 0 4px' }}>
             Texto:{' '}
             <button type="button" title="Negrito" onClick={() => marcar('**', '**', 'negrito')}><b>N</b></button>{' '}
@@ -1745,6 +1753,9 @@ function PainelBlog() {
             <button type="button" onClick={() => linha('## ', 'Subtítulo')}>Subtítulo</button>{' '}
             <button type="button" onClick={() => linha('> ', 'Citação')}>Citação</button>{' '}
             <button type="button" onClick={() => linha('>> ', 'Frase em destaque')}>Frase em destaque</button>{' '}
+            <label title="Frase em destaque com outra cor nas aspas" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>com outra cor
+              <input type="color" defaultValue="#b99af7" style={{ width: 28, height: 24, padding: 0, border: 0, background: 'none' }} onChange={(e) => linha(`>>${e.target.value} `, 'Frase em destaque')} />
+            </label>{' '}
             <button type="button" onClick={() => linha('- ', 'Item')}>Lista</button>{' '}
             <button type="button" onClick={() => linha('---', '')}>Linha</button>
           </div>
@@ -1760,6 +1771,16 @@ function PainelBlog() {
             } catch { setMsg('Não consegui ler essa imagem.'); }
             e.target.value = '';
           }} /> <small>(troque "descreva a imagem" por uma frase curta; ajuda quem usa leitor de tela)</small></p>
+          <Campo rotulo="Autor do texto (aparece embaixo do título)" value={ed.autor || ''} maxLength={80} onChange={(e) => setEd({ ...ed, autor: e.target.value })} />
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px 0' }}>
+            <input type="checkbox" checked={!!ed.temRefs} onChange={(e) => setEd({ ...ed, temRefs: e.target.checked })} style={{ width: 'auto', margin: 0 }} />
+            Incluir referências bíblicas no fim do texto
+          </label>
+          {ed.temRefs && (
+            <label>Referências (uma por linha, ex.: João 3:16). Cada uma vira um link para uma Bíblia online.
+              <textarea style={{ ...estilo.campo, height: 90 }} maxLength={800} value={ed.referencias || ''} onChange={(e) => setEd({ ...ed, referencias: e.target.value })} placeholder={'Provérbios 3:5-6\nSalmos 37:5'} />
+            </label>
+          )}
           <button style={estilo.botao} onClick={salvar}>Salvar</button>{' '}
           <button onClick={verPrevia}>Prévia</button>{' '}
           {ed.id && ed.status !== 'publicado' && <button onClick={async () => { await salvar(); await acao(`/admin/blog/artigos/${ed.id}/publicar`); setEd({ ...ed, status: 'publicado' }); }}>Publicar</button>}
@@ -1769,8 +1790,8 @@ function PainelBlog() {
           {msg && <p>{msg}</p>}
           {previa && (
             <>
-              <style>{`.previa-blog aside.destaque{font-size:1.5em;line-height:1.35;text-align:center;font-style:italic;margin:1.6em 0;padding:.6em 0;border-top:1px solid #bbb;border-bottom:1px solid #bbb}.previa-blog mark{background:#fff3a8}.previa-blog img{max-width:100%}`}</style>
-              <div className="previa-blog" style={{ borderTop: '1px solid #ddd', fontFamily: 'Georgia, serif' }} dangerouslySetInnerHTML={{ __html: previa }} />
+              <style>{`.previa-blog{--acento:${ed.cor || '#d9e85b'}}.previa-blog aside.destaque{--q:var(--acento);font-family:Fraunces Variable,Georgia,serif;font-size:1.3em;line-height:1.4;font-style:italic;font-weight:600;margin:1.6em 0;padding:1.2em 1.2em 1.4em;background:var(--leve);border-radius:24px;border-left:8px solid var(--q)}.previa-blog mark{background:color-mix(in srgb,var(--acento) 70%,transparent)}.previa-blog img{max-width:100%}`}</style>
+              <div className="previa-blog" style={{ borderTop: '1px solid #ddd', fontFamily: 'Plus Jakarta Sans Variable, sans-serif' }} dangerouslySetInnerHTML={{ __html: previa }} />
             </>
           )}
         </div>
@@ -1841,6 +1862,7 @@ function Convites() {
 
 const NavCtx = React.createContext({ ir: () => {}, avisar: () => {}, tema: 'claro', setTema: () => {} });
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const CORES_ARTIGO = ['#d9e85b', '#b99af7', '#75d6b0', '#ffe49a', '#f4c9d8', '#75d9d2', '#ff9b91', '#303044'];
 const CORES_SUAVES = ['var(--menta)', 'var(--lavanda)', 'var(--turquesa)', 'var(--amarelo)', 'var(--lima)'];
 const CORES_DIA = ['#75d6b0', '#b99af7', '#75d9d2', '#ffe49a', '#d9e85b', '#ff9b91', '#f4c9d8'];
 const SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];

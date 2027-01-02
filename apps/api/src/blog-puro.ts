@@ -34,11 +34,12 @@ marked.use({
       level: 'block',
       start: (src: string) => src.match(/^>> /m)?.index,
       tokenizer(this: any, src: string) {
-        const m = /^>> ?([^\n]+(?:\n(?!\n)[^\n]*)*)(?:\n|$)/.exec(src);
-        return m ? { type: 'destaque', raw: m[0], tokens: this.lexer.inlineTokens(m[1].trim()) } : undefined;
+        // ">> texto" ou, para escolher a cor das aspas, ">>#d9e85b texto".
+        const m = /^>>(?:(#[0-9a-fA-F]{6}) ?| ?)([^\n]+(?:\n(?!\n)[^\n]*)*)(?:\n|$)/.exec(src);
+        return m ? { type: 'destaque', raw: m[0], cor: m[1] ?? '', tokens: this.lexer.inlineTokens(m[2].trim()) } : undefined;
       },
       renderer(this: any, t: any) {
-        return `<aside class="destaque">${this.parser.parseInline(t.tokens)}</aside>\n`;
+        return `<aside class="destaque"${t.cor ? ` data-cor="${t.cor.slice(1).toLowerCase()}"` : ''}>${this.parser.parseInline(t.tokens)}</aside>\n`;
       },
     },
   ],
@@ -63,9 +64,9 @@ export function renderizarMarkdown(md: string, baseImagens = ''): string {
   const comImagens = md.replace(/!\[([^\]]*)\]\(img:([a-f0-9]{20})\)/g, (_m, alt: string, id: string) => `![${alt}](${baseImagens}/blog/img/${id})`);
   const bruto = marked.parse(comImagens, { async: false, gfm: true, breaks: false }) as string;
   const padraoImg = new RegExp(`^${baseImagens.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/blog/img/[a-f0-9]{20}$`);
-  return sanitizeHtml(bruto, {
+  const limpo = sanitizeHtml(bruto, {
     allowedTags: [...sanitizeHtml.defaults.allowedTags, 'h2', 'img', 'u', 'mark', 'aside'],
-    allowedAttributes: { a: ['href', 'title', 'rel', 'target'], img: ['src', 'alt', 'loading', 'decoding'], aside: ['class'] },
+    allowedAttributes: { a: ['href', 'title', 'rel', 'target'], img: ['src', 'alt', 'loading', 'decoding'], aside: ['class', 'data-cor'] },
     allowedClasses: { aside: ['destaque'] },
     allowedSchemes: ['http', 'https', 'mailto'],
     exclusiveFilter: (frame) => frame.tag === 'img' && !padraoImg.test(frame.attribs.src ?? ''),
@@ -78,6 +79,8 @@ export function renderizarMarkdown(md: string, baseImagens = ''): string {
       img: (tag, atributos) => ({ tagName: 'img', attribs: { ...atributos, loading: 'lazy', decoding: 'async' } }),
     },
   });
+  // A cor escolhida (só 6 dígitos hexadecimais) vira a variável --q da citação.
+  return limpo.replace(/<aside class="destaque" data-cor="([0-9a-f]{6})">/g, '<aside class="destaque" style="--q:#$1">');
 }
 
 export function minutosDeLeitura(md: string): number {
@@ -100,6 +103,14 @@ export interface ArtigoBlog {
   publicadoEm: string; // ISO UTC
   atualizadoEm: string; // ISO UTC
   minutos: number;
+  autor: string;
+  cor: string | null;
+  referencias: string[];
+}
+
+/** Uma referência por linha; vazias e longas demais são ignoradas. */
+export function listaDeReferencias(texto: string): string[] {
+  return texto.split('\n').map((l) => l.trim()).filter((l) => l.length > 0 && l.length <= 60).slice(0, 12);
 }
 
 /** Conteúdo exato do arquivo que o site estático lê. Ordem fixa: o mesmo conteúdo gera o mesmo arquivo. */

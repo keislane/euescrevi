@@ -62,6 +62,9 @@ const artigoSchema = z.object({
   resumo: z.string().trim().max(300, 'O resumo pode ter até 300 caracteres.').default(''),
   corpo: z.string().min(1, 'Escreva o texto do artigo.').max(200_000, 'O texto está longo demais.'),
   categoriaId: z.number().int().positive().nullable().optional(),
+  autor: z.string().trim().max(80).default(''),
+  cor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
+  referencias: z.string().max(800).default(''),
 });
 
 function paraArtigo(a: RowDataPacket) {
@@ -73,6 +76,9 @@ function paraArtigo(a: RowDataPacket) {
     corpo: a.corpo_md as string | undefined,
     categoriaId: a.categoria_id === null ? null : Number(a.categoria_id),
     categoria: (a.categoria as string | null) ?? null,
+    autor: (a.autor as string | undefined) ?? '',
+    cor: (a.cor as string | null | undefined) ?? null,
+    referencias: (a.referencias as string | undefined) ?? '',
     status: a.status as 'rascunho' | 'publicado',
     publicadoEm: a.published_at ? new Date(a.published_at).toISOString() : null,
     atualizadoEm: new Date(a.updated_at).toISOString(),
@@ -103,8 +109,8 @@ adminBlog.post('/artigos', async (c) => {
   const d = r.data;
   const slug = await slugLivre('blog_articles', d.titulo);
   const [ins] = await getPool().query<ResultSetHeader>(
-    "INSERT INTO blog_articles (slug, titulo, resumo, corpo_md, categoria_id, status, author_id) VALUES (?, ?, ?, ?, ?, 'rascunho', ?)",
-    [slug, d.titulo, d.resumo || resumoAutomatico(d.corpo), d.corpo, d.categoriaId ?? null, u.id],
+    "INSERT INTO blog_articles (slug, titulo, resumo, corpo_md, categoria_id, status, author_id, autor, cor, referencias) VALUES (?, ?, ?, ?, ?, 'rascunho', ?, ?, ?, ?)",
+    [slug, d.titulo, d.resumo || resumoAutomatico(d.corpo), d.corpo, d.categoriaId ?? null, u.id, d.autor, d.cor ?? null, d.referencias],
   );
   return c.json({ id: ins.insertId, slug }, 201);
 });
@@ -116,11 +122,14 @@ adminBlog.put('/artigos/:id{[0-9]+}', async (c) => {
   const d = r.data;
   const [antes] = await getPool().query<RowDataPacket[]>('SELECT status FROM blog_articles WHERE id = ?', [id]);
   if (!antes[0]) return c.json({ erro: 'Artigo não encontrado.' }, 404);
-  await getPool().query('UPDATE blog_articles SET titulo = ?, resumo = ?, corpo_md = ?, categoria_id = ? WHERE id = ?', [
+  await getPool().query('UPDATE blog_articles SET titulo = ?, resumo = ?, corpo_md = ?, categoria_id = ?, autor = ?, cor = ?, referencias = ? WHERE id = ?', [
     d.titulo,
     d.resumo || resumoAutomatico(d.corpo),
     d.corpo,
     d.categoriaId ?? null,
+    d.autor,
+    d.cor ?? null,
+    d.referencias,
     id,
   ]);
   // A URL (slug) nunca muda depois de criada: links e Google continuam valendo.

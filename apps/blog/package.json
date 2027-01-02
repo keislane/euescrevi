@@ -9,6 +9,8 @@
     "preview": "astro preview"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^6.0.4",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
     "astro": "^7.5.5"
   }
 }

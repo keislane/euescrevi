@@ -66,4 +66,21 @@ assert.equal(b.artigos[0].categoria, null);
 // Prévia
 const pv = await pedir('/admin/blog/previa', { metodo: 'POST', cookie: ana.cookie, corpo: { corpo: 'Olá **mundo**' } });
 assert.match(pv.dados.html, /<strong>mundo<\/strong>/);
+
+// Autor, cor, referências bíblicas e curtidas
+const a3 = await pedir('/admin/blog/artigos', { metodo: 'POST', cookie: ana.cookie, corpo: { titulo: 'Com extras', corpo: '>>#d9e85b Confie.\n\nTexto.', autor: 'Maria', cor: '#b99af7', referencias: 'João 3:16\nSalmos 23' } });
+assert.equal(a3.status, 201);
+ok(await pedir(`/admin/blog/artigos/${a3.dados.id}/publicar`, { metodo: 'POST', cookie: ana.cookie }));
+ok(await pedir('/admin/blog/enviar-agora', { metodo: 'POST', cookie: ana.cookie }));
+const ex = arquivo().artigos.find((x) => x.slug === 'com-extras');
+assert.equal(ex.autor, 'Maria');
+assert.equal(ex.cor, '#b99af7');
+assert.deepEqual(ex.referencias, ['João 3:16', 'Salmos 23']);
+assert.match(ex.html, /--q:#d9e85b/);
+const c1 = await pedir('/blog/com-extras/curtida', { metodo: 'PUT', cookie: ana.cookie });
+assert.equal(c1.dados.curti, true);
+assert.equal((await pedir('/blog/com-extras/contagem')).dados.curtidas, 1);
+const c2 = await pedir('/blog/com-extras/curtida', { metodo: 'PUT', cookie: ana.cookie });
+assert.equal(c2.dados.curti, false);
+assert.equal((await pedir('/blog/com-extras/curtida', { metodo: 'PUT' })).status, 401);
 console.log('Blog OK');

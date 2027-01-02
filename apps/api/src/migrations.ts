@@ -633,4 +633,18 @@ export const MIGRACOES: Migracao[] = [
       `ALTER TABLE clubs ADD COLUMN cor VARCHAR(7) NULL`,
     ],
   },
+  {
+    id: '019_blog_autor_cor_referencias_curtidas',
+    statements: [
+      `ALTER TABLE blog_articles ADD COLUMN autor VARCHAR(80) NOT NULL DEFAULT '', ADD COLUMN cor VARCHAR(7) NULL, ADD COLUMN referencias VARCHAR(800) NOT NULL DEFAULT ''`,
+      `CREATE TABLE IF NOT EXISTS blog_likes (
+         article_id BIGINT UNSIGNED NOT NULL,
+         user_id BIGINT UNSIGNED NOT NULL,
+         created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+         PRIMARY KEY (article_id, user_id),
+         CONSTRAINT fk_bl_article FOREIGN KEY (article_id) REFERENCES blog_articles (id) ON DELETE CASCADE,
+         CONSTRAINT fk_bl_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+       ) ${TABELA}`,
+    ],
+  },
 ];

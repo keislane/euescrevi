@@ -5,6 +5,8 @@ export function GET({ site }: { site: URL }) {
   const linhas = [
     u('/'),
     u('/artigos/'),
+    u('/faq/'),
+    u('/sobre/'),
     ...categorias.map((c) => u(`/categorias/${c.slug}/`)),
     ...artigos.map((a) => u(`/artigos/${a.slug}/`, a.atualizadoEm)),
   ];
